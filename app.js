@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
-let chats=[];let activeId=null;let editingGroupId=null;let pendingFiles=[];let toastTimer;let supabase=null;let session=null;let profile=null;let realtimeChannel=null;let authMode='login';let authReady=false;let profilePreviewUrl=null;const avatarUrlCache=new Map(),attachmentUrlCache=new Map();const inviteFromUrl=new URLSearchParams(location.search).get('invite');let authRecoveryMode=new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
+let chats=[];let activeId=null;let editingGroupId=null;let pendingFiles=[];let toastTimer;let supabase=null;let session=null;let profile=null;let realtimeChannel=null;let authMode='login';let authReady=false;let profilePreviewUrl=null;let groupPhotoPreviewUrl=null;const avatarUrlCache=new Map(),groupAvatarUrlCache=new Map(),attachmentUrlCache=new Map();const inviteFromUrl=new URLSearchParams(location.search).get('invite');let authRecoveryMode=new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
 const $=id=>document.getElementById(id);const app=document.querySelector('.app-shell');
 function active(){return chats.find(c=>c.id===activeId)||chats[0]||{id:null,name:'Tus grupos',sub:'Crea un grupo o pide acceso',avatar:'GH',kind:'avatar-group',people:[],messages:[],description:'',myRole:null}}
+function isAppAdmin(){return String(profile?.role||'').toLowerCase()==='admin'&&profile?.is_active===true}
 function renderList(){
   const term=$('search').value.toLowerCase();
   $('chat-list').innerHTML=chats.filter(c=>`${c.name} ${c.sub}`.toLowerCase().includes(term)).map(c=>{
@@ -12,13 +13,13 @@ function renderList(){
   }).join('')||`<div class="empty">${session?'Aún no tienes grupos. Pulsa + para crear uno.':'Inicia sesión para ver tus grupos.'}</div>`;
   document.querySelectorAll('.chat-item').forEach(el=>el.addEventListener('click',()=>selectChat(el.dataset.id)))
 }
-function renderHeader(){const c=active();$('conversation-header').innerHTML=`<button class="icon-button mobile-back" id="back" aria-label="Volver a chats"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="avatar ${esc(c.kind)}">${esc(c.avatar)}</div><div class="head-copy"><strong>${esc(c.name)}</strong><span>${esc(c.sub)}</span></div><div class="head-actions"><button class="icon-button" id="info-button" aria-label="Información del chat" title="Información">···</button></div>`;$('back')?.addEventListener('click',()=>app.classList.remove('chat-open'));$('info-button')?.addEventListener('click',()=>{if(window.matchMedia('(max-width: 1080px)').matches)$('details').classList.add('mobile-open');else $('details').scrollIntoView({behavior:'smooth'})})}
-function canManageGroup(c=active()){return Boolean(profile?.role==='admin'||c?.myRole==='owner'||c?.myRole==='admin')}
+function renderHeader(){const c=active();$('conversation-header').innerHTML=`<button class="icon-button mobile-back" id="back" aria-label="Volver a chats"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="avatar ${esc(c.kind)}">${avatarContent(c.avatar,c.avatarUrl)}</div><div class="head-copy"><strong>${esc(c.name)}</strong><span>${esc(c.sub)}</span></div><div class="head-actions"><button class="icon-button" id="info-button" aria-label="Información del chat" title="Información">···</button></div>`;$('back')?.addEventListener('click',()=>app.classList.remove('chat-open'));$('info-button')?.addEventListener('click',()=>{if(window.matchMedia('(max-width: 1080px)').matches)$('details').classList.add('mobile-open');else $('details').scrollIntoView({behavior:'smooth'})})}
+function canManageGroup(c=active()){return Boolean(isAppAdmin()||c?.myRole==='owner'||c?.myRole==='admin')}
 function renderDetails(){
   const c=active(),people=c.people||[];
   const members=people.map(p=>`<div class="member"><div class="avatar ${esc(p[1])}">${avatarContent(p[0],p[5])}</div><div><strong>${esc(p[2])}</strong><small>${esc(p[3])}</small></div></div>`).join('');
-  const actions=`<button class="detail-action" data-toast="La búsqueda del historial llegará pronto"><span>⌕</span>Buscar</button>${profile?.role==='admin'?'<button class="detail-action" data-invite><span>↗</span>Invitar</button>':''}${canManageGroup(c)?'<button class="detail-action" data-edit-group><span>✎</span>Editar</button><button class="detail-action" data-members><span>♙</span>Miembros</button>':''}`;
-  $('details').innerHTML=`<div class="details-top"><strong>Información del grupo</strong><button class="icon-button" aria-label="Cerrar">×</button></div><div class="group-profile"><div class="avatar ${esc(c.kind)}">${esc(c.avatar)}</div><h2>${esc(c.name)}</h2><p>${esc(c.description||c.sub)}</p></div><div class="detail-actions">${actions}</div><section class="detail-section"><h3>Miembros · ${people.length}</h3>${members||'<div class="member"><strong>Aún no hay miembros</strong></div>'}</section>${supabase?'':'<section class="detail-section"><h3>Compartido</h3><div class="shared-item"><b>▧</b>Archivos</div><div class="shared-item"><b>▦</b>Enlaces</div><div class="shared-item"><b>♫</b>Audio</div></section>'}`;
+  const actions=`<button class="detail-action" data-toast="La búsqueda del historial llegará pronto"><span>⌕</span>Buscar</button>${isAppAdmin()?'<button class="detail-action" data-invite><span>↗</span>Invitar</button>':''}${canManageGroup(c)?'<button class="detail-action" data-edit-group><span>✎</span>Editar</button><button class="detail-action" data-members><span>♙</span>Miembros</button>':''}`;
+  $('details').innerHTML=`<div class="details-top"><strong>Información del grupo</strong><button class="icon-button" aria-label="Cerrar">×</button></div><div class="group-profile"><div class="avatar ${esc(c.kind)}">${avatarContent(c.avatar,c.avatarUrl)}</div><h2>${esc(c.name)}</h2><p>${esc(c.description||c.sub)}</p></div><div class="detail-actions">${actions}</div><section class="detail-section"><h3>Miembros · ${people.length}</h3>${members||'<div class="member"><strong>Aún no hay miembros</strong></div>'}</section>${supabase?'':'<section class="detail-section"><h3>Compartido</h3><div class="shared-item"><b>▧</b>Archivos</div><div class="shared-item"><b>▦</b>Enlaces</div><div class="shared-item"><b>♫</b>Audio</div></section>'}`;
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',()=>toast(el.dataset.toast)));
   $('details').querySelector('[data-invite]')?.addEventListener('click',()=>createInvite());
   $('details').querySelector('[data-edit-group]')?.addEventListener('click',()=>openGroupDialog(c));
@@ -35,6 +36,7 @@ function render(){renderList();renderHeader();renderDetails();renderMessages()}
 function selectChat(id){activeId=id;const c=active();c.unread=0;render();app.classList.add('chat-open');if(supabase&&session)loadMessages(id)}
 function esc(s=''){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 async function signedAvatar(path){if(!path||!supabase)return'';const cached=avatarUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('avatars').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir una foto de perfil:',error);return''}avatarUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
+async function signedGroupAvatar(path){if(!path||!supabase)return'';const cached=groupAvatarUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('group-avatars').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir la imagen del grupo:',error);return''}groupAvatarUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
 function avatarContent(initialsText,url){return url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:esc(initialsText)}
 async function signedAttachment(path){if(!path||!supabase)return'';const cached=attachmentUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('attachments').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir un archivo del chat:',error);return''}attachmentUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
 function renderAttachment(a){if(!a?.url)return'';const name=esc(a.name||'Archivo'),url=esc(a.url),size=formatFileSize(a.size);if(a.type?.startsWith('image/'))return`<a class="attachment-image" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${name}"><img src="${url}" alt="${name}" loading="lazy"></a>`;const icon=a.type?.startsWith('video/')?'▶':a.type?.startsWith('audio/')?'♫':a.type==='application/pdf'?'PDF':'↧';return`<a class="attachment-file" href="${url}" target="_blank" rel="noopener noreferrer"><span class="attachment-file-icon">${icon}</span><span class="attachment-file-info"><strong>${name}</strong><small>${size}</small></span><span class="attachment-download">↓</span></a>`}
@@ -115,8 +117,8 @@ async function loadGroups(preferredId=activeId){
   const {data:membershipRows,error:membershipError}=await supabase.from('group_members').select('group_id,role').eq('user_id',session.user.id);
   if(membershipError){toast('No se pudieron cargar tus grupos');console.error('Error al cargar membresías:',membershipError);return}
   const roleByGroup=new Map((membershipRows||[]).map(m=>[m.group_id,m.role]));
-  let groupQuery=supabase.from('groups').select('id,name,description,created_by,created_at').order('created_at',{ascending:true});
-  if(profile?.role!=='admin'){const ids=[...roleByGroup.keys()];if(!ids.length){chats=[];activeId=null;render();return}groupQuery=groupQuery.in('id',ids)}
+  let groupQuery=supabase.from('groups').select('id,name,description,avatar_path,created_by,created_at').order('created_at',{ascending:true});
+  if(!isAppAdmin()){const ids=[...roleByGroup.keys()];if(!ids.length){chats=[];activeId=null;render();return}groupQuery=groupQuery.in('id',ids)}
   const {data:groupRows,error:groupsError}=await groupQuery;
   if(groupsError){toast('No se pudieron cargar los grupos');console.error('Error al cargar grupos:',groupsError);return}
   const loaded=await Promise.all((groupRows||[]).map(async g=>{
@@ -128,8 +130,8 @@ async function loadGroups(preferredId=activeId){
     if(messageResult.error)console.error('Error al cargar mensajes del grupo:',messageResult.error);
     const roster=await Promise.all((memberResult.data||[]).map(async m=>{const name=m.profiles?.display_name||'Miembro';const memberRole=m.role==='owner'?'propietario':m.role==='admin'?'admin del grupo':'miembro';return[initials(name),'avatar-group',name,m.user_id===session.user.id?'tú':memberRole,m.role,await signedAvatar(m.profiles?.avatar_path)]}));
     const messages=await Promise.all((messageResult.data||[]).reverse().map(async m=>{const name=m.profiles?.display_name||'Miembro';const mine=m.user_id===session.user.id;const d=new Date(m.created_at);const attachments=await Promise.all((Array.isArray(m.attachments)?m.attachments:[]).map(async a=>({...a,url:await signedAttachment(a.path)})));return{who:mine?'Tú':name,initials:initials(mine?(profile?.display_name||name):name),avatarUrl:await signedAvatar(m.profiles?.avatar_path),kind:mine?'avatar-me':'avatar-group',text:m.content,attachments,time:d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),mine}}));
-    const memberRole=roleByGroup.get(g.id)||(profile?.role==='admin'?'admin':null);
-    return{id:g.id,name:g.name,sub:roster.length+' miembros',description:g.description||'',avatar:initials(g.name)||'GH',kind:'avatar-group',time:'',unread:0,group:true,createdBy:g.created_by,myRole:memberRole,people:roster,messages}
+    const memberRole=roleByGroup.get(g.id)||(isAppAdmin()?'admin':null);
+    return{id:g.id,name:g.name,sub:roster.length+' miembros',description:g.description||'',avatar:initials(g.name)||'GH',avatarPath:g.avatar_path||null,avatarUrl:await signedGroupAvatar(g.avatar_path),kind:'avatar-group',time:'',unread:0,group:true,createdBy:g.created_by,myRole:memberRole,people:roster,messages}
   }));
   chats=loaded;activeId=loaded.some(c=>c.id===preferredId)?preferredId:loaded[0]?.id||null;
   render()
@@ -141,31 +143,28 @@ function openGroupDialog(group=null){
   $('group-save').textContent=editingGroupId?'Guardar cambios':'Crear grupo';
   $('group-name-input').value=group?.name||'';
   $('group-description-input').value=group?.description||'';
+  $('group-avatar-input').value='';setGroupPhotoPreview(group?.avatarUrl||'',group?.name||'GH');
   $('group-save-error').textContent='';
   $('group-dialog').showModal()
 }
+function setGroupPhotoPreview(url='',name='GH'){$('group-avatar-preview').innerHTML=avatarContent(initials(name)||'GH',url)}
+function previewGroupPhoto(){const file=$('group-avatar-input').files?.[0];if(groupPhotoPreviewUrl){URL.revokeObjectURL(groupPhotoPreviewUrl);groupPhotoPreviewUrl=null}if(file){groupPhotoPreviewUrl=URL.createObjectURL(file);setGroupPhotoPreview(groupPhotoPreviewUrl,$('group-name-input').value||'GH')}else setGroupPhotoPreview(active()?.avatarUrl||'',$('group-name-input').value||'GH')}
 async function saveGroup(e){
   e.preventDefault();
   const name=$('group-name-input').value.trim(),description=$('group-description-input').value.trim();
   if(name.length<2){$('group-save-error').textContent='El nombre debe tener al menos 2 caracteres.';return}
   if(!supabase||!session)return;
-  const button=$('group-save');button.disabled=true;$('group-save-error').textContent='';
+  const button=$('group-save'),file=$('group-avatar-input').files?.[0],isEditing=Boolean(editingGroupId),id=editingGroupId||crypto.randomUUID(),oldPath=chats.find(c=>c.id===id)?.avatarPath||null;let uploadedPath=null,createdGroup=false;button.disabled=true;$('group-save-error').textContent='';
   try{
-    if(editingGroupId){
-      const {data,error}=await supabase.from('groups').update({name,description,updated_at:new Date().toISOString()}).eq('id',editingGroupId).select('id').maybeSingle();
-      if(error)throw error;
-      if(!data)throw new Error('No tienes permisos para editar este grupo.');
-      const id=editingGroupId;await loadGroups(id);toast('Grupo actualizado')
-    }else{
-      const id=crypto.randomUUID();
-      const {error:createError}=await supabase.from('groups').insert({id,name,description,created_by:session.user.id});
-      if(createError)throw createError;
-      const {error:memberError}=await supabase.from('group_members').insert({group_id:id,user_id:session.user.id,role:'owner'});
-      if(memberError){await supabase.from('groups').delete().eq('id',id);throw memberError}
-      await loadGroups(id);app.classList.add('chat-open');toast('Grupo creado')
-    }
-    $('group-dialog').close()
-  }catch(error){$('group-save-error').textContent=error.message||'No se pudo guardar el grupo. Comprueba los permisos e inténtalo otra vez.';console.error('Error al guardar grupo:',error)}
+    if(!isEditing){const {error:createError}=await supabase.from('groups').insert({id,name,description,created_by:session.user.id});if(createError)throw createError;createdGroup=true}
+    let avatar_path=oldPath;
+    if(file){const image=await compressAvatar(file);if(image.size>5*1024*1024)throw new Error('La imagen ocupa más de 5 MB después de optimizarla.');uploadedPath=`${id}/${crypto.randomUUID()}.${image.type==='image/webp'?'webp':'jpg'}`;const {error:uploadError}=await supabase.storage.from('group-avatars').upload(uploadedPath,image,{contentType:image.type,cacheControl:'3600',upsert:false});if(uploadError)throw uploadError;avatar_path=uploadedPath}
+    const update={name,description,updated_at:new Date().toISOString()};if(file)update.avatar_path=avatar_path;
+    const {data,error}=await supabase.from('groups').update(update).eq('id',id).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('No tienes permisos para editar este grupo.');
+    if(!isEditing){const {error:memberError}=await supabase.from('group_members').insert({group_id:id,user_id:session.user.id,role:'owner'});if(memberError)throw memberError}
+    if(uploadedPath&&oldPath){const {error:removeError}=await supabase.storage.from('group-avatars').remove([oldPath]);if(removeError)console.warn('No se pudo retirar la imagen anterior del grupo:',removeError)}
+    groupAvatarUrlCache.delete(oldPath);await loadGroups(id);if(!isEditing)app.classList.add('chat-open');toast(isEditing?'Grupo actualizado':'Grupo creado');$('group-dialog').close()
+  }catch(error){if(uploadedPath)await supabase.storage.from('group-avatars').remove([uploadedPath]);if(createdGroup)await supabase.from('groups').delete().eq('id',id);$('group-save-error').textContent=error.message||'No se pudo guardar el grupo. Comprueba los permisos e inténtalo otra vez.';console.error('Error al guardar grupo:',error)}
   finally{button.disabled=false}
 }
 async function openMembersDialog(){
@@ -239,9 +238,12 @@ async function initializeBackend(){
 }
 async function createInvite(){
   if(!supabase||!session){toast('Las invitaciones estarán disponibles al conectar Supabase');return}
-  if(profile?.role!=='admin'){toast('Solo el administrador puede crear invitaciones');return}
   const button=document.querySelector('[data-invite]');if(button)button.disabled=true;
   try{
+    const {data:currentProfile,error:profileError}=await supabase.from('profiles').select('role,is_active').eq('id',session.user.id).maybeSingle();
+    if(profileError)throw new Error('No se pudo comprobar tu rol. Revisa la conexión e inténtalo de nuevo.');
+    if(String(currentProfile?.role||'').toLowerCase()!=='admin'||currentProfile?.is_active!==true)throw new Error('Tu cuenta no tiene permisos de administrador para invitar.');
+    profile={...profile,...currentProfile};render();
     const {data,error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;
     const response=await fetch('/.netlify/functions/create-invite',{method:'POST',headers:{authorization:`Bearer ${data.session.access_token}`}});
     const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo crear la invitación');
@@ -269,5 +271,5 @@ async function sendMessage(e){
 }
 $('composer').addEventListener('submit',sendMessage);$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
 $('invite-copy').addEventListener('click',copyInviteLink);$('invite-share').addEventListener('click',shareInviteLink);$('invite-close').addEventListener('click',()=>$('invite-dialog').close());$('invite-done').addEventListener('click',()=>$('invite-dialog').close());
-$('filter-button').addEventListener('click',()=>toast('Mostrando todos tus grupos'));document.querySelector('.emoji-button').addEventListener('click',()=>{const i=$('message-input');i.value+='😊';i.focus()});$('profile-edit').addEventListener('click',openProfileEditor);$('profile-form').addEventListener('submit',saveProfile);$('profile-avatar-input').addEventListener('change',previewChosenPhoto);$('profile-display-name').addEventListener('input',()=>{if(!$('profile-avatar-input').files?.length)setProfilePhotoPreview(profile?.avatar_url)});$('profile-dialog').addEventListener('close',()=>{if(profilePreviewUrl){URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=null}});$('profile-close').addEventListener('click',()=>$('profile-dialog').close());$('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());$('group-form').addEventListener('submit',saveGroup);$('group-close').addEventListener('click',()=>$('group-dialog').close());$('group-cancel').addEventListener('click',()=>$('group-dialog').close());$('members-close').addEventListener('click',()=>$('members-dialog').close());$('profile-logout').addEventListener('click',async()=>{if(supabase&&session){await supabase.auth.signOut();return}toast('Inicia sesión para cerrar tu cuenta')});
+$('filter-button').addEventListener('click',()=>toast('Mostrando todos tus grupos'));document.querySelector('.emoji-button').addEventListener('click',()=>{const i=$('message-input');i.value+='😊';i.focus()});$('profile-edit').addEventListener('click',openProfileEditor);$('profile-form').addEventListener('submit',saveProfile);$('profile-avatar-input').addEventListener('change',previewChosenPhoto);$('profile-display-name').addEventListener('input',()=>{if(!$('profile-avatar-input').files?.length)setProfilePhotoPreview(profile?.avatar_url)});$('profile-dialog').addEventListener('close',()=>{if(profilePreviewUrl){URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=null}});$('profile-close').addEventListener('click',()=>$('profile-dialog').close());$('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());$('group-form').addEventListener('submit',saveGroup);$('group-avatar-input').addEventListener('change',previewGroupPhoto);$('group-name-input').addEventListener('input',()=>{if(!$('group-avatar-input').files?.length)setGroupPhotoPreview(active()?.avatarUrl||'',$('group-name-input').value||'GH')});$('group-dialog').addEventListener('close',()=>{if(groupPhotoPreviewUrl){URL.revokeObjectURL(groupPhotoPreviewUrl);groupPhotoPreviewUrl=null}});$('group-close').addEventListener('click',()=>$('group-dialog').close());$('group-cancel').addEventListener('click',()=>$('group-dialog').close());$('members-close').addEventListener('click',()=>$('members-dialog').close());$('profile-logout').addEventListener('click',async()=>{if(supabase&&session){await supabase.auth.signOut();return}toast('Inicia sesión para cerrar tu cuenta')});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));render();initializeBackend();
