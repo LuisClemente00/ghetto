@@ -269,6 +269,23 @@ async function sendMessage(e){
   }catch(error){if(uploadedPaths.length)await supabase.storage.from('attachments').remove(uploadedPaths);toast(error.message||'No se pudo enviar el mensaje o los archivos');console.error('Error al adjuntar en Ghetto:',error)}
   finally{button.disabled=false}
 }
+
+function openImageLightbox(src,alt='Imagen'){
+  if(!src)return;
+  $('image-lightbox-image').src=src;
+  $('image-lightbox-image').alt=alt||'Imagen ampliada';
+  $('image-lightbox-caption').textContent=alt||'';
+  $('image-lightbox').showModal()
+}
+$('image-lightbox-close').addEventListener('click',()=>$('image-lightbox').close());
+$('image-lightbox').addEventListener('click',e=>{if(e.target===$('image-lightbox'))$('image-lightbox').close()});
+document.addEventListener('click',e=>{
+  const image=e.target.closest('.avatar img');
+  if(!image)return;
+  e.preventDefault();e.stopPropagation();
+  openImageLightbox(image.currentSrc||image.src,image.alt||'')
+},true);
+
 $('composer').addEventListener('submit',sendMessage);$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
 $('invite-copy').addEventListener('click',copyInviteLink);$('invite-share').addEventListener('click',shareInviteLink);$('invite-close').addEventListener('click',()=>$('invite-dialog').close());$('invite-done').addEventListener('click',()=>$('invite-dialog').close());
 $('filter-button').addEventListener('click',()=>toast('Mostrando todos tus grupos'));$('profile-edit').addEventListener('click',openProfileEditor);$('profile-form').addEventListener('submit',saveProfile);$('profile-avatar-input').addEventListener('change',previewChosenPhoto);$('profile-display-name').addEventListener('input',()=>{if(!$('profile-avatar-input').files?.length)setProfilePhotoPreview(profile?.avatar_url)});$('profile-dialog').addEventListener('close',()=>{if(profilePreviewUrl){URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=null}});$('profile-close').addEventListener('click',()=>$('profile-dialog').close());$('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());$('group-form').addEventListener('submit',saveGroup);$('group-avatar-input').addEventListener('change',previewGroupPhoto);$('group-name-input').addEventListener('input',()=>{if(!$('group-avatar-input').files?.length)setGroupPhotoPreview(active()?.avatarUrl||'',$('group-name-input').value||'GH')});$('group-dialog').addEventListener('close',()=>{if(groupPhotoPreviewUrl){URL.revokeObjectURL(groupPhotoPreviewUrl);groupPhotoPreviewUrl=null}});$('group-close').addEventListener('click',()=>$('group-dialog').close());$('group-cancel').addEventListener('click',()=>$('group-dialog').close());$('members-close').addEventListener('click',()=>$('members-dialog').close());$('profile-logout').addEventListener('click',async()=>{if(supabase&&session){await supabase.auth.signOut();return}toast('Inicia sesión para cerrar tu cuenta')});
