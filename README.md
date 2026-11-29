@@ -1,19 +1,19 @@
 # Ghetto
 
-Ghetto es una app web instalable para un grupo privado. La interfaz funciona en modo demostración si no hay un backend configurado. Con Supabase y las funciones de Netlify configuradas, las cuentas se crean con invitaciones de un solo uso y los mensajes se guardan y sincronizan en tiempo real.
+Ghetto es una app web instalable para un grupo privado. Al conectar Supabase y las funciones de Netlify, las cuentas se crean con invitaciones de un solo uso y los mensajes se guardan y sincronizan en tiempo real. Si falta la conexión, la app muestra una pantalla de configuración y no guarda mensajes en local.
 
 ## Funciones
 
-- Interfaz adaptable a móvil, instalable como PWA.
+- Interfaz adaptable a móvil, instalable como PWA y preparada para evitar el zoom accidental al tocar dos veces.
 - Inicio de sesión con correo y contraseña.
 - Registro por código de invitación creado por un perfil administrador.
 - Códigos de un solo uso, con caducidad de siete días. En la base de datos solo se guarda el hash del código.
 - Mensajes de texto en un grupo privado, con autorización por fila (RLS) y actualizaciones en tiempo real.
-- Modo de demostración local mientras falte la configuración de Supabase.
+- Edición del nombre y estado del perfil, guardados en Supabase con permisos limitados al propio usuario.
 
 ## Preparar Supabase
 
-1. Crea un proyecto de Supabase y ejecuta `supabase/schema.sql` en el SQL Editor.
+1. Crea un proyecto de Supabase y ejecuta `supabase/schema.sql` en el SQL Editor. El esquema puede volver a ejecutarse para añadir cambios de columnas y políticas.
 2. En Authentication, desactiva el registro público de usuarios. El alta normal pasa por la función protegida de Netlify, que comprueba la invitación antes de crear cada usuario.
 3. Crea la cuenta inicial del administrador desde Authentication → Users → Add user y confirma su correo.
 4. En el SQL Editor, asígnale el rol de administrador sustituyendo el correo:
