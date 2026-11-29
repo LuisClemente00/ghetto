@@ -457,3 +457,65 @@ begin
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then alter publication supabase_realtime add table public.message_reactions; end if;
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then alter publication supabase_realtime add table public.notifications; end if;
 end $$;
+
+
+-- Hardening added after the initial v19 rollout.
+create unique index if not exists notifications_message_user_unique
+on public.notifications(user_id,message_id) where message_id is not null;
+
+create or replace function public.ghetto_log_group_activity()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare action_name text; target uuid; gid uuid; actor uuid;
+begin
+  actor := (select auth.uid());
+  if tg_table_name='groups' then
+    gid := case when tg_op='DELETE' then old.id else new.id end;
+    action_name := case when tg_op='INSERT' then 'group_created' when tg_op='DELETE' then 'group_deleted' else 'group_updated' end;
+    insert into public.activity_logs(actor_id,group_id,action,details)
+    values(actor,gid,action_name,jsonb_build_object('name',case when tg_op='DELETE' then old.name else new.name end));
+  else
+    gid := case when tg_op='DELETE' then old.group_id else new.group_id end;
+    target := case when tg_op='DELETE' then old.user_id else new.user_id end;
+    action_name := case when tg_op='INSERT' then 'member_added' else 'member_removed' end;
+    insert into public.activity_logs(actor_id,target_user_id,group_id,action,details)
+    values(actor,target,gid,action_name,'{}'::jsonb);
+  end if;
+  if tg_op='DELETE' then return old; else return new; end if;
+end;
+$$;
+revoke all on function public.ghetto_log_group_activity() from public,anon,authenticated;
+drop trigger if exists ghetto_log_group_changes on public.groups;
+create trigger ghetto_log_group_changes after insert or update of name,description or delete on public.groups for each row execute function public.ghetto_log_group_activity();
+drop trigger if exists ghetto_log_member_changes on public.group_members;
+create trigger ghetto_log_member_changes after insert or delete on public.group_members for each row execute function public.ghetto_log_group_activity();
+
+create or replace function public.ghetto_notify_new_message()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare sender_name text; recipient record; notification_type text;
+begin
+  select p.display_name into sender_name from public.profiles p where p.id=new.user_id;
+  for recipient in select gm.user_id,p.display_name from public.group_members gm join public.profiles p on p.id=gm.user_id and p.is_active=true where gm.group_id=new.group_id and gm.user_id<>new.user_id loop
+    notification_type:=case when position(lower('@'||recipient.display_name) in lower(coalesce(new.content,'')))>0 then 'mention' else 'message' end;
+    insert into public.notifications(user_id,group_id,message_id,actor_id,type,title,body)
+    values(recipient.user_id,new.group_id,new.id,new.user_id,notification_type,case when notification_type='mention' then coalesce(sender_name,'Alguien')||' te ha mencionado' else coalesce(sender_name,'Nuevo mensaje') end,left(coalesce(new.content,'Ha compartido un archivo'),160))
+    on conflict do nothing;
+  end loop;
+  return new;
+end;
+$$;
+
+-- Private typing-presence channels: only active members of the named group may join.
+drop policy if exists "ghetto group members can read typing presence" on realtime.messages;
+create policy "ghetto group members can read typing presence" on realtime.messages
+for select to authenticated using (
+  extension='presence' and (select realtime.topic()) like 'ghetto-typing:%'
+  and exists(select 1 from public.group_members gm where gm.group_id=split_part((select realtime.topic()),':',2)::uuid and gm.user_id=(select auth.uid()))
+  and public.is_active_member()
+);
+drop policy if exists "ghetto group members can publish typing presence" on realtime.messages;
+create policy "ghetto group members can publish typing presence" on realtime.messages
+for insert to authenticated with check (
+  extension='presence' and (select realtime.topic()) like 'ghetto-typing:%'
+  and exists(select 1 from public.group_members gm where gm.group_id=split_part((select realtime.topic()),':',2)::uuid and gm.user_id=(select auth.uid()))
+  and public.is_active_member()
+);
