@@ -567,3 +567,18 @@ create policy "users mark own notifications read" on public.notifications for up
   user_id=(select auth.uid()) and public.is_active_member()
   and (group_id is null or public.is_app_admin() or public.is_group_member(group_id))
 );
+
+
+-- Replies must point to a message in the same group.
+create or replace function public.ghetto_validate_reply_group()
+returns trigger language plpgsql set search_path='' as $$
+begin
+  if new.reply_to_id is not null and not exists(select 1 from public.messages m where m.id=new.reply_to_id and m.group_id=new.group_id) then
+    raise exception 'reply_to_id must reference a message in the same group' using errcode='23514';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.ghetto_validate_reply_group() from public,anon,authenticated;
+drop trigger if exists ghetto_validate_reply_group on public.messages;
+create trigger ghetto_validate_reply_group before insert or update of group_id,reply_to_id on public.messages for each row execute function public.ghetto_validate_reply_group();
