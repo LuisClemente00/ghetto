@@ -36,6 +36,7 @@ export default async (request) => {
     console.error("[create-invite] No se pudo guardar la invitación:", error.code, error.message);
     return json({ error: "No se pudo guardar la invitación. Recarga la app e inténtalo de nuevo." }, 500);
   }
+  await adminClient.from("activity_logs").insert({ actor_id: auth.user.id, action: "invite_created", details: { expires_at: expiresAt } });
   const inviteUrl = new URL("/", request.url);
   inviteUrl.searchParams.set("invite", code);
   return json({ code, url: inviteUrl.toString(), expiresAt });
