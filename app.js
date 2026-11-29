@@ -90,11 +90,12 @@ async function publishStory(event){
  const button=$('story-submit');button.disabled=true;$('story-error').textContent='';
  const id=crypto.randomUUID();let path=null;
  try{
-  if(file){const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[file.type];path=session.user.id+'/'+id+'.'+ext;const {error:uploadError}=await supabase.storage.from('story-media').upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError}
-  const {error}=await supabase.from('stories').insert({id,user_id:session.user.id,text_content:text,media_path:path,media_type:file?.type||null,audience_group_ids:audience});
-  if(error)throw error;
+  if(file){const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[file.type];path=session.user.id+'/'+id+'.'+ext}
+  const {error:insertError}=await supabase.from('stories').insert({id,user_id:session.user.id,text_content:text,media_path:path,media_type:file?.type||null,audience_group_ids:audience});
+  if(insertError)throw insertError;
+  if(file){const {error:uploadError}=await supabase.storage.from('story-media').upload(path,file,{contentType:file.type,upsert:false});if(uploadError){await supabase.from('stories').delete().eq('id',id);throw uploadError}}
   $('story-create-dialog').close();await loadStories();toast('Estado publicado. Estará disponible durante 24 horas.')
- }catch(error){console.error('No se pudo publicar el estado:',error);if(path)await supabase.storage.from('story-media').remove([path]);$('story-error').textContent=error.message||'No se pudo publicar el estado.'}
+ }catch(error){console.error('No se pudo publicar el estado:',error);if(path)await supabase.storage.from('story-media').remove([path]);await supabase.from('stories').delete().eq('id',id);$('story-error').textContent=error.message||'No se pudo publicar el estado.'}
  finally{button.disabled=false}
 }
 async function openStoryViewer(userId){
