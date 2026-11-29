@@ -197,3 +197,7 @@ body{font-size:15px}
  .image-lightbox-inner{max-height:calc(92dvh - 20px)}
  .image-lightbox img{max-width:100%;max-height:calc(88dvh - 78px)}
 }
+
+/* Iconos SVG para invitar y cerrar sesión */
+.more-button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.detail-action span svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
