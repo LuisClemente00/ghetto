@@ -286,3 +286,38 @@ body{font-size:15px}
 .edited-label{margin-left:5px;color:#8f9b91;font-size:9px}
 .message-tools{flex-wrap:wrap}
 .message-reactions{max-width:min(100%,360px)}
+
+
+/* Mobile composer: prevent iOS Safari focus zoom and improve touch comfort. */
+@media (max-width:650px){
+  .composer{
+    min-height:62px;
+    padding:8px 9px;
+    gap:6px;
+    align-items:center;
+  }
+  .composer input,
+  .composer input:focus{
+    font-size:16px !important;
+    line-height:1.35;
+    min-height:44px;
+    padding:0 2px;
+    -webkit-appearance:none;
+    appearance:none;
+    touch-action:manipulation;
+  }
+  .composer .icon-button{
+    width:40px;
+    min-width:40px;
+    height:40px;
+    min-height:40px;
+    flex:0 0 40px;
+  }
+  .composer .send-button{
+    width:44px;
+    min-width:44px;
+    height:44px;
+    min-height:44px;
+    flex:0 0 44px;
+  }
+}
