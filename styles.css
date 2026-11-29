@@ -126,3 +126,74 @@ button,.chat-item{-webkit-tap-highlight-color:transparent}
 .emoji-picker-footer{padding:8px 2px 0;border-top:1px solid #303832;color:#7f8a81;font-size:9px}
 @keyframes emoji-picker-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:650px){.emoji-picker{right:0;width:min(360px,calc(100vw - 20px));height:min(390px,58dvh);padding:10px}.emoji-cell{font-size:25px;min-height:37px}.emoji-tabs{padding-top:8px}}
+
+/* Legibilidad y controles táctiles: escala tipográfica global y botones más cómodos. */
+body{font-size:15px}
+.chat-top strong{font-size:14px}
+.chat-time{font-size:11px}
+.chat-preview{font-size:12px}
+.section-label{font-size:11px}
+.filter-button{font-size:12px}
+.profile-copy strong{font-size:13px}
+.profile-copy span{font-size:11px}
+.head-copy strong{font-size:15px}
+.head-copy span{font-size:12px}
+.sender{font-size:11px}
+.bubble{font-size:14px;line-height:1.55}
+.bubble-meta{font-size:10px}
+.composer input{font-size:14px}
+.composer-note{font-size:10px}
+.details-top strong{font-size:13px}
+.group-profile h2{font-size:17px}
+.group-profile p{font-size:12px}
+.detail-section h3{font-size:11px}
+.member strong{font-size:12px}
+.member small{font-size:10px}
+.shared-item{font-size:12px}
+.icon-button{width:44px;height:44px;min-width:44px;min-height:44px;font-size:23px;line-height:1}
+.head-actions .icon-button{width:44px;min-width:44px}
+.head-actions #info-button{font-size:25px;letter-spacing:1px}
+.details-top .icon-button{font-size:29px}
+.profile-edit-button,.more-button{flex-basis:44px}
+.detail-action{font-size:11px}
+.detail-action span{width:42px;height:42px;font-size:20px}
+.send-button{width:44px;height:44px;flex:0 0 44px}
+.dialog-heading .icon-button{font-size:29px}
+.dialog-actions button{font-size:14px;min-height:48px}
+.pending-attachment button{width:36px;height:36px;flex-basis:36px;font-size:22px}
+.auth-card label{font-size:12px}
+.auth-description{font-size:13px}
+.auth-footnote,.auth-session-note{font-size:11px}
+.members-hint{font-size:12px}
+.member-option-copy strong{font-size:13px}
+.member-option-copy small{font-size:11px}
+.member-role-select{font-size:12px}
+@media(max-width:650px){
+  body{font-size:15px}
+  .conversation-header{gap:7px}
+  .mobile-back{width:40px;min-width:40px;margin-left:-7px}
+  .head-actions .icon-button:nth-child(2){display:none}
+  .head-copy strong{font-size:15px}
+  .head-copy span{font-size:12px}
+  .chat-top strong{font-size:14px}
+  .chat-preview{font-size:12px}
+  .icon-button{width:44px;height:44px;min-width:44px;min-height:44px}
+  .composer .icon-button{width:40px;min-width:40px;height:40px;min-height:40px}
+  .composer input{font-size:14px}
+  .send-button{width:44px;height:44px;flex-basis:44px}
+  .message-row{max-width:94%}
+  .bubble{font-size:14px}
+}
+/* Visor de fotos de perfiles y grupos. */
+.image-lightbox{width:min(94vw,900px);max-width:94vw;max-height:92dvh;padding:14px;border:1px solid #3a423c;border-radius:20px;background:#151917;color:var(--text);box-shadow:0 24px 90px #000b;overflow:visible}
+.image-lightbox::backdrop{background:#050706e8;backdrop-filter:blur(5px)}
+.image-lightbox-inner{display:flex;flex-direction:column;align-items:center;gap:10px;max-height:calc(92dvh - 28px)}
+.image-lightbox-close{align-self:flex-end;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;background:#292f2b;color:#fff;font-size:30px;line-height:1}
+.image-lightbox img{display:block;max-width:100%;max-height:calc(88dvh - 85px);width:auto;height:auto;object-fit:contain;border-radius:12px}
+.image-lightbox-caption{max-width:100%;color:#c3ccc5;font-size:13px;text-align:center;overflow-wrap:anywhere}
+.avatar img{cursor:zoom-in}
+@media(max-width:650px){
+ .image-lightbox{width:calc(100vw - 24px);max-width:calc(100vw - 24px);padding:10px}
+ .image-lightbox-inner{max-height:calc(92dvh - 20px)}
+ .image-lightbox img{max-width:100%;max-height:calc(88dvh - 78px)}
+}
