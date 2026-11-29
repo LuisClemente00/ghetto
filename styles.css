@@ -90,6 +90,7 @@ button,.chat-item{-webkit-tap-highlight-color:transparent}
 .invite-link-row input{min-width:0;flex:1;font-size:12px!important}
 .invite-link-row button{min-height:44px;padding:0 13px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
 .invite-feedback:empty{display:none}
+.auth-session-note{color:#89928b;text-align:center;font-size:10px;line-height:1.5;margin:0}
 @media(max-width:650px){
   .attachment-preview,.composer{width:calc(100% - 20px)}
   .attachment-image img{max-height:45dvh}
