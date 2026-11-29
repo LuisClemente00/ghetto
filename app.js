@@ -434,6 +434,31 @@ const allowedAttachmentTypes=new Set(['image/jpeg','image/png','image/gif','imag
 function chooseAttachments(){if(!session){toast('Inicia sesión para adjuntar archivos');return}if(!activeId){toast('Abre un grupo antes de adjuntar archivos');return}$('attachment-input').click()}
 function addAttachments(fileList){for(const file of fileList){if(!allowedAttachmentTypes.has(file.type)){toast(`No se admite el formato de ${file.name}. Prueba con una imagen, PDF, documento, audio o vídeo.`);continue}if(file.size>10*1024*1024){toast(`${file.name} supera el límite de 10 MB.`);continue}if(pendingFiles.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))continue;if(pendingFiles.length>=5){toast('Puedes adjuntar hasta 5 archivos por mensaje.');break}if(pendingFiles.reduce((sum,f)=>sum+f.size,0)+file.size>20*1024*1024){toast('El total de archivos por mensaje no puede superar 20 MB.');break}pendingFiles.push(file)}renderPendingAttachments()}
 function renderPendingAttachments(){const tray=$('attachment-preview');tray.hidden=!pendingFiles.length;tray.innerHTML=pendingFiles.map((file,index)=>`<div class="pending-attachment"><span class="pending-file-icon">${file.type.startsWith('image/')?'▧':file.type.startsWith('video/')?'▶':'↧'}</span><span class="pending-file-copy"><strong>${esc(file.name)}</strong><small>${formatFileSize(file.size)}</small></span><button type="button" data-remove-file="${index}" aria-label="Quitar ${esc(file.name)}">×</button></div>`).join('');tray.querySelectorAll('[data-remove-file]').forEach(button=>button.addEventListener('click',()=>{pendingFiles.splice(Number(button.dataset.removeFile),1);renderPendingAttachments()}))}
+let mentionMatches=[],mentionActiveIndex=0,mentionRange=null;
+function hideMentionSuggestions(){const box=$('mention-suggestions');if(box){box.hidden=true;box.innerHTML=''}mentionMatches=[];mentionRange=null}
+function updateMentionSuggestions(){
+ const input=$('message-input'),box=$('mention-suggestions'),value=input.value,caret=input.selectionStart??value.length,before=value.slice(0,caret),match=before.match(/(^|\\s)@([^@\\n]*)$/);
+ if(!match){hideMentionSuggestions();return}
+ const query=match[2].trim().toLocaleLowerCase('es'),start=caret-match[2].length-1;
+ const people=(active()?.people||[]).filter(person=>person&&person[2]&&person[2]!== (profile?.display_name||'')).map(person=>({name:person[2],avatar:person[5]||'',initials:person[0]||initials(person[2])}));
+ mentionMatches=people.filter(person=>!query||person.name.toLocaleLowerCase('es').includes(query)).slice(0,7);
+ if(!mentionMatches.length){hideMentionSuggestions();return}
+ mentionRange={start,end:caret};mentionActiveIndex=0;box.innerHTML=mentionMatches.map((person,index)=>'<button type="button" class="mention-option '+(index===0?'active':'')+'" data-mention-index="'+index+'"><span class="mention-avatar">'+(person.avatar?'<img src="'+esc(person.avatar)+'" alt="">':esc(person.initials))+'</span><span>'+esc(person.name)+'</span></button>').join('');box.hidden=false;
+ box.querySelectorAll('[data-mention-index]').forEach(button=>button.addEventListener('mousedown',event=>event.preventDefault()));
+ box.querySelectorAll('[data-mention-index]').forEach(button=>button.addEventListener('click',()=>insertMention(Number(button.dataset.mentionIndex))));
+}
+function insertMention(index){
+ const input=$('message-input'),person=mentionMatches[index];if(!person||!mentionRange)return;
+ const value=input.value,insert='@'+person.name+' ';
+ input.value=value.slice(0,mentionRange.start)+insert+value.slice(mentionRange.end);
+ const caret=mentionRange.start+insert.length;hideMentionSuggestions();input.focus();input.setSelectionRange(caret,caret);signalTyping();
+}
+function handleMentionKeys(event){
+ if($('mention-suggestions').hidden)return;
+ if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();mentionActiveIndex=(mentionActiveIndex+(event.key==='ArrowDown'?1:-1)+mentionMatches.length)%mentionMatches.length;$('mention-suggestions').querySelectorAll('.mention-option').forEach((button,index)=>button.classList.toggle('active',index===mentionActiveIndex))}
+ else if(event.key==='Enter'||event.key==='Tab'){if(mentionMatches.length){event.preventDefault();insertMention(mentionActiveIndex)}}
+ else if(event.key==='Escape')hideMentionSuggestions();
+}
 async function sendMessage(e){
   e.preventDefault();const input=$('message-input'),text=input.value.trim();if(!text&&!pendingFiles.length)return;
   if(!supabase||!session){toast('Inicia sesión para enviar mensajes');return}if(!activeId){toast('Abre un grupo antes de enviar mensajes');return}
@@ -442,7 +467,7 @@ async function sendMessage(e){
     const attachments=[];
     for(const file of files){const safeName=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'archivo';const path=`${session.user.id}/${crypto.randomUUID()}_${safeName}`;const {error}=await supabase.storage.from('attachments').upload(path,file,{contentType:file.type,cacheControl:'3600',upsert:false});if(error)throw new Error(`No se pudo subir ${file.name}: ${error.message}`);uploadedPaths.push(path);attachments.push({path,name:file.name,type:file.type,size:file.size})}
     const {data:inserted,error}=await supabase.from('messages').insert({group_id:groupId,user_id:session.user.id,content:text||'Se compartió un archivo',attachments,reply_to_id:currentReply?.id||null}).select('id').single();if(error)throw error;
-    input.value='';pendingFiles=[];$('attachment-input').value='';currentReply=null;renderReplyPreview();renderPendingAttachments();await loadMessages(groupId);markGroupRead(groupId);sendPushForMessage(groupId,inserted.id)
+    input.value='';hideMentionSuggestions();pendingFiles=[];$('attachment-input').value='';currentReply=null;renderReplyPreview();renderPendingAttachments();await loadMessages(groupId);markGroupRead(groupId);sendPushForMessage(groupId,inserted.id)
   }catch(error){if(uploadedPaths.length)await supabase.storage.from('attachments').remove(uploadedPaths);toast(error.message||'No se pudo enviar el mensaje o los archivos');console.error('Error al adjuntar en Ghetto:',error)}
   finally{button.disabled=false}
 }
@@ -463,7 +488,7 @@ document.addEventListener('click',e=>{
   openImageLightbox(image.currentSrc||image.src,image.alt||'')
 },true);
 
-$('composer').addEventListener('submit',sendMessage);$('message-input').addEventListener('input',signalTyping);$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
+$('composer').addEventListener('submit',sendMessage);$('message-input').addEventListener('input',()=>{signalTyping();updateMentionSuggestions()});$('message-input').addEventListener('keydown',handleMentionKeys);$('message-input').addEventListener('blur',()=>setTimeout(hideMentionSuggestions,140));$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
 $('invite-copy').addEventListener('click',copyInviteLink);$('invite-share').addEventListener('click',shareInviteLink);$('invite-close').addEventListener('click',()=>$('invite-dialog').close());$('invite-done').addEventListener('click',()=>$('invite-dialog').close());
 $('filter-button').addEventListener('click',()=>toast('Mostrando todos tus grupos'));$('profile-edit').addEventListener('click',openProfileEditor);$('profile-form').addEventListener('submit',saveProfile);$('profile-avatar-input').addEventListener('change',previewChosenPhoto);$('profile-display-name').addEventListener('input',()=>{if(!$('profile-avatar-input').files?.length)setProfilePhotoPreview(profile?.avatar_url)});$('profile-dialog').addEventListener('close',()=>{if(profilePreviewUrl){URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=null}});$('profile-close').addEventListener('click',()=>$('profile-dialog').close());$('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());$('group-form').addEventListener('submit',saveGroup);$('group-avatar-input').addEventListener('change',previewGroupPhoto);$('group-name-input').addEventListener('input',()=>{if(!$('group-avatar-input').files?.length)setGroupPhotoPreview(active()?.avatarUrl||'',$('group-name-input').value||'GH')});$('group-dialog').addEventListener('close',()=>{if(groupPhotoPreviewUrl){URL.revokeObjectURL(groupPhotoPreviewUrl);groupPhotoPreviewUrl=null}});$('group-close').addEventListener('click',()=>$('group-dialog').close());$('group-cancel').addEventListener('click',()=>$('group-dialog').close());$('members-close').addEventListener('click',()=>$('members-dialog').close());$('profile-logout').addEventListener('click',async()=>{if(supabase&&session){try{const registration=await navigator.serviceWorker?.ready,subscription=await registration?.pushManager?.getSubscription();if(subscription){await supabase.from('push_subscriptions').delete().eq('endpoint',subscription.endpoint);await subscription.unsubscribe()}}catch(error){console.warn('No se pudo retirar la suscripción push:',error)}await supabase.auth.signOut();return}toast('Inicia sesión para cerrar tu cuenta')});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
