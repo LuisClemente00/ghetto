@@ -35,7 +35,7 @@
       <aside class="sidebar" aria-label="Conversaciones">
         <header class="side-header">
           <a class="brand" href="#" aria-label="Ghetto, inicio"><span class="brand-mark">g</span><span>ghetto<span class="brand-dot">.</span></span></a>
-          <button class="icon-button" id="new-chat" aria-label="Crear grupo" title="Crear grupo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="icon-button" id="notifications-button" aria-label="Notificaciones" title="Notificaciones"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notification-count" hidden></span></button><button class="icon-button" id="admin-button" aria-label="Administración" title="Administración" hidden><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg></button><button class="icon-button" id="new-chat" aria-label="Crear grupo" title="Crear grupo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </header>
         <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div>
         <div class="section-label"><span>TUS GRUPOS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos los grupos">Todos <span>⌄</span></button></div>
@@ -45,9 +45,9 @@
 
       <section class="conversation" aria-label="Chat">
         <header class="conversation-header" id="conversation-header"></header>
-        <div class="message-area" id="message-area"><div class="messages" id="messages"></div></div>
+        <div class="message-area" id="message-area"><div class="pinned-banner" id="pinned-banner" hidden></div><div class="messages" id="messages"></div></div><div class="typing-indicator" id="typing-indicator" aria-live="polite"></div>
         <input class="sr-only" id="attachment-input" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,audio/mpeg,audio/ogg,audio/wav,audio/webm" />
-        <div class="attachment-preview" id="attachment-preview" hidden></div>
+        <div class="reply-preview" id="reply-preview" hidden></div><div class="attachment-preview" id="attachment-preview" hidden></div>
         <form class="composer" id="composer">
           <button type="button" class="icon-button attach-button" aria-label="Adjuntar archivo" title="Adjuntar archivo"><svg viewBox="0 0 24 24"><path d="m20 11.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button>
           <label class="sr-only" for="message-input">Escribe un mensaje</label><input id="message-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="1200" />
@@ -103,6 +103,38 @@
         <p class="profile-save-error" id="members-save-error" role="alert"></p>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=18"></script>
+
+    <dialog class="profile-dialog feature-dialog" id="message-search-dialog" aria-labelledby="message-search-title">
+      <div class="feature-dialog-content">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">HISTORIAL</p><h2 id="message-search-title">Buscar mensajes</h2></div><button class="icon-button" type="button" data-close-dialog="message-search-dialog" aria-label="Cerrar">×</button></div>
+        <input id="message-search-input" type="search" placeholder="Buscar en este grupo…" autocomplete="off" />
+        <div id="message-search-results" class="feature-list"></div>
+      </div>
+    </dialog>
+    <dialog class="profile-dialog feature-dialog" id="notifications-dialog" aria-labelledby="notifications-title">
+      <div class="feature-dialog-content">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">GHETTO</p><h2 id="notifications-title">Notificaciones</h2></div><button class="icon-button" type="button" data-close-dialog="notifications-dialog" aria-label="Cerrar">×</button></div>
+        <div class="notification-toolbar"><button type="button" class="dialog-cancel" id="notifications-read-all">Marcar todo como leído</button><button type="button" class="auth-submit" id="push-enable">Activar avisos push</button></div>
+        <div id="notifications-list" class="feature-list"></div>
+      </div>
+    </dialog>
+    <dialog class="profile-dialog feature-dialog" id="group-prefs-dialog" aria-labelledby="group-prefs-title">
+      <form id="group-prefs-form">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">PREFERENCIAS</p><h2 id="group-prefs-title">Avisos del grupo</h2></div><button class="icon-button" type="button" data-close-dialog="group-prefs-dialog" aria-label="Cerrar">×</button></div>
+        <label class="setting-row"><span><strong>Silenciar este grupo</strong><small>No recibirás avisos push de sus mensajes.</small></span><input id="group-muted" type="checkbox" /></label>
+        <label class="setting-row"><span><strong>Horario de silencio</strong><small>Evita avisos push durante estas horas.</small></span><input id="quiet-enabled" type="checkbox" /></label>
+        <div class="quiet-time-row"><label>Desde<input id="quiet-start" type="time" value="23:00" /></label><label>Hasta<input id="quiet-end" type="time" value="08:00" /></label></div>
+        <p class="profile-save-error" id="group-prefs-error" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="dialog-cancel" data-close-dialog="group-prefs-dialog">Cancelar</button><button class="auth-submit" id="group-prefs-save">Guardar</button></div>
+      </form>
+    </dialog>
+    <dialog class="profile-dialog feature-dialog admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
+      <div class="feature-dialog-content">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">CONTROL TOTAL</p><h2 id="admin-title">Administración</h2></div><button class="icon-button" type="button" data-close-dialog="admin-dialog" aria-label="Cerrar">×</button></div>
+        <div class="admin-tabs"><button type="button" class="active" data-admin-tab="users">Usuarios</button><button type="button" data-admin-tab="invites">Invitaciones</button><button type="button" data-admin-tab="activity">Actividad</button></div>
+        <div id="admin-panel-users" class="admin-panel"></div><div id="admin-panel-invites" class="admin-panel" hidden></div><div id="admin-panel-activity" class="admin-panel" hidden></div>
+      </div>
+    </dialog>
+    <script type="module" src="/app.js?v=19"></script>
   </body>
 </html>
