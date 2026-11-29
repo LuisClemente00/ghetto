@@ -6,6 +6,7 @@ Ghetto es una app web instalable para un grupo privado. Al conectar Supabase y l
 
 - Interfaz adaptable a móvil, instalable como PWA y preparada para evitar el zoom accidental al tocar dos veces.
 - Inicio de sesión con correo y contraseña.
+- Recuperación de contraseña por correo con enlace de vuelta a la app.
 - Registro por enlace de invitación creado por un perfil administrador y fácil de compartir por WhatsApp. Al abrirlo, el formulario de registro carga el código automáticamente.
 - Códigos de un solo uso, con caducidad de siete días. En la base de datos solo se guarda el hash del código.
 - Mensajes de texto en un grupo privado, con autorización por fila (RLS) y actualizaciones en tiempo real.
