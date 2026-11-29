@@ -317,3 +317,30 @@ body{font-size:15px}
     zoom:1;
   }
 }
+
+
+/* Reacciones: menú compacto para que nunca sobresalga horizontalmente en móvil. */
+@media(max-width:650px){
+  .reaction-picker-menu{
+    display:grid;
+    grid-template-columns:repeat(3,34px);
+    gap:4px;
+    width:max-content;
+    max-width:calc(100vw - 28px);
+    padding:6px;
+    box-sizing:border-box;
+  }
+  .reaction-picker-menu button{
+    width:34px;
+    height:34px;
+    min-width:0;
+  }
+  .message-row.mine .reaction-picker-menu{
+    left:auto;
+    right:0;
+  }
+  .message-row:not(.mine) .reaction-picker-menu{
+    left:0;
+    right:auto;
+  }
+}
