@@ -2,10 +2,12 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 40),
+  status text not null default 'Disponible' check (char_length(status) <= 60),
   role text not null default 'member' check (role in ('admin', 'member')),
   is_active boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists status text not null default 'Disponible' check (char_length(status) <= 60);
 
 create table if not exists public.invites (
   id uuid primary key default gen_random_uuid(),
@@ -42,7 +44,7 @@ alter table public.messages enable row level security;
 
 revoke all on public.profiles, public.invites, public.messages from anon, authenticated;
 grant select on public.profiles to authenticated;
-grant update (display_name) on public.profiles to authenticated;
+grant update (display_name, status) on public.profiles to authenticated;
 grant select, insert on public.messages to authenticated;
 
 drop policy if exists "members read profiles" on public.profiles;
