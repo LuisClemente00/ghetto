@@ -38,7 +38,7 @@
         <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div>
         <div class="section-label"><span>TUS CHATS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos">Todos <span>⌄</span></button></div>
         <nav id="chat-list" class="chat-list"></nav>
-        <footer class="profile-card"><div class="avatar avatar-me">LC<span class="presence"></span></div><div class="profile-copy"><strong>Luis Clemente</strong><span>Disponible</span></div><button class="icon-button more-button" aria-label="Más opciones">···</button></footer>
+        <footer class="profile-card"><div class="avatar avatar-me" id="profile-avatar">LC<span class="presence"></span></div><div class="profile-copy"><strong id="profile-name">Invitado</strong><span id="profile-status">Modo de prueba</span></div><button class="icon-button profile-edit-button" id="profile-edit" aria-label="Editar perfil" title="Editar perfil">✎</button><button class="icon-button more-button" id="profile-logout" aria-label="Cerrar sesión" title="Cerrar sesión">↗</button></footer>
       </aside>
 
       <section class="conversation" aria-label="Chat">
@@ -55,6 +55,15 @@
       <aside class="details" id="details"></aside>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="profile-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title">
+      <form id="profile-form" method="dialog">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">TU CUENTA</p><h2 id="profile-dialog-title">Editar perfil</h2></div><button class="icon-button" type="button" id="profile-close" aria-label="Cerrar">×</button></div>
+        <label for="profile-display-name">Nombre</label><input id="profile-display-name" maxlength="40" minlength="1" required autocomplete="name" />
+        <label for="profile-status-input">Estado</label><input id="profile-status-input" maxlength="60" placeholder="Disponible" />
+        <p class="profile-save-error" id="profile-save-error" role="alert"></p>
+        <div class="dialog-actions"><button class="dialog-cancel" type="button" id="profile-cancel">Cancelar</button><button class="auth-submit" id="profile-save" value="save">Guardar cambios</button></div>
+      </form>
+    </dialog>
     <script type="module" src="/app.js"></script>
   </body>
 </html>
