@@ -20,5 +20,7 @@ export default async (request) => {
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const { error } = await admin.from("invites").insert({ code_hash: codeHash, created_by: auth.user.id, expires_at: expiresAt });
   if (error) return json({ error: "No se pudo crear la invitación." }, 500);
-  return json({ code, expiresAt });
+  const inviteUrl = new URL("/", request.url);
+  inviteUrl.searchParams.set("invite", code);
+  return json({ code, url: inviteUrl.toString(), expiresAt });
 };
