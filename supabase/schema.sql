@@ -330,3 +330,130 @@ begin
 end;
 $$;
 revoke all on function public.create_ghetto_invite(text, timestamptz) from public, anon, authenticated;
+
+
+-- Chat avanzado, preferencias, notificaciones y presencia (Ghetto v19)
+alter table public.messages add column if not exists reply_to_id uuid references public.messages(id) on delete set null;
+alter table public.messages add column if not exists edited_at timestamptz;
+alter table public.groups add column if not exists pinned_message_id uuid references public.messages(id) on delete set null;
+alter table public.profiles add column if not exists last_seen_at timestamptz;
+grant update (last_seen_at) on public.profiles to authenticated;
+
+create table if not exists public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','👍','😂','😮','😢','🔥')),
+  created_at timestamptz not null default now(),
+  primary key (message_id,user_id,emoji)
+);
+alter table public.message_reactions enable row level security;
+revoke all on public.message_reactions from anon,authenticated;
+grant select,insert,delete on public.message_reactions to authenticated;
+drop policy if exists "group members read reactions" on public.message_reactions;
+create policy "group members read reactions" on public.message_reactions for select to authenticated using (exists(select 1 from public.messages m where m.id=message_id and public.is_active_member() and (public.is_app_admin() or public.is_group_member(m.group_id))));
+drop policy if exists "members add own reactions" on public.message_reactions;
+create policy "members add own reactions" on public.message_reactions for insert to authenticated with check (user_id=(select auth.uid()) and exists(select 1 from public.messages m where m.id=message_id and public.is_active_member() and (public.is_app_admin() or public.is_group_member(m.group_id))));
+drop policy if exists "members remove own reactions" on public.message_reactions;
+create policy "members remove own reactions" on public.message_reactions for delete to authenticated using (user_id=(select auth.uid()) and public.is_active_member());
+
+create table if not exists public.group_user_settings (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  is_muted boolean not null default false,
+  quiet_hours_enabled boolean not null default false,
+  quiet_hours_start time not null default '23:00',
+  quiet_hours_end time not null default '08:00',
+  read_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (group_id,user_id)
+);
+alter table public.group_user_settings enable row level security;
+revoke all on public.group_user_settings from anon,authenticated;
+grant select,insert,update,delete on public.group_user_settings to authenticated;
+drop policy if exists "members manage own group settings" on public.group_user_settings;
+create policy "members manage own group settings" on public.group_user_settings for all to authenticated using (user_id=(select auth.uid()) and public.is_active_member() and (public.is_app_admin() or public.is_group_member(group_id))) with check (user_id=(select auth.uid()) and public.is_active_member() and (public.is_app_admin() or public.is_group_member(group_id)));
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  group_id uuid references public.groups(id) on delete cascade,
+  message_id uuid references public.messages(id) on delete cascade,
+  actor_id uuid references public.profiles(id) on delete set null,
+  type text not null check(type in ('message','mention','group_added','admin')),
+  title text not null,
+  body text not null default '',
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user_created_idx on public.notifications(user_id,created_at desc);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon,authenticated;
+grant select,update on public.notifications to authenticated;
+drop policy if exists "users read own notifications" on public.notifications;
+create policy "users read own notifications" on public.notifications for select to authenticated using(user_id=(select auth.uid()) and public.is_active_member());
+drop policy if exists "users mark own notifications read" on public.notifications;
+create policy "users mark own notifications read" on public.notifications for update to authenticated using(user_id=(select auth.uid()) and public.is_active_member()) with check(user_id=(select auth.uid()) and public.is_active_member());
+
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  endpoint text not null unique,
+  subscription jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions(user_id);
+alter table public.push_subscriptions enable row level security;
+revoke all on public.push_subscriptions from anon,authenticated;
+grant select,insert,update,delete on public.push_subscriptions to authenticated;
+drop policy if exists "users manage own push subscriptions" on public.push_subscriptions;
+create policy "users manage own push subscriptions" on public.push_subscriptions for all to authenticated using(user_id=(select auth.uid()) and public.is_active_member()) with check(user_id=(select auth.uid()) and public.is_active_member());
+
+create table if not exists public.activity_logs (
+  id bigint generated always as identity primary key,
+  actor_id uuid references public.profiles(id) on delete set null,
+  target_user_id uuid references public.profiles(id) on delete set null,
+  group_id uuid references public.groups(id) on delete set null,
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists activity_logs_created_idx on public.activity_logs(created_at desc);
+alter table public.activity_logs enable row level security;
+revoke all on public.activity_logs from anon,authenticated;
+grant select,insert on public.activity_logs to service_role;
+
+create or replace function public.ghetto_notify_new_message()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare sender_name text; recipient record; notification_type text;
+begin
+  select p.display_name into sender_name from public.profiles p where p.id=new.user_id;
+  for recipient in select gm.user_id,p.display_name from public.group_members gm join public.profiles p on p.id=gm.user_id and p.is_active=true where gm.group_id=new.group_id and gm.user_id<>new.user_id loop
+    notification_type:=case when position(lower('@'||recipient.display_name) in lower(coalesce(new.content,'')))>0 then 'mention' else 'message' end;
+    insert into public.notifications(user_id,group_id,message_id,actor_id,type,title,body) values(recipient.user_id,new.group_id,new.id,new.user_id,notification_type,case when notification_type='mention' then coalesce(sender_name,'Alguien')||' te ha mencionado' else coalesce(sender_name,'Nuevo mensaje') end,left(coalesce(new.content,'Ha compartido un archivo'),160));
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function public.ghetto_notify_new_message() from public,anon,authenticated;
+drop trigger if exists ghetto_message_notifications on public.messages;
+create trigger ghetto_message_notifications after insert on public.messages for each row execute function public.ghetto_notify_new_message();
+
+create or replace function public.ghetto_notify_group_added()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare group_name text;
+begin
+  select g.name into group_name from public.groups g where g.id=new.group_id;
+  insert into public.notifications(user_id,group_id,actor_id,type,title,body) values(new.user_id,new.group_id,(select auth.uid()),'group_added','Te han añadido a un grupo',coalesce(group_name,'Un grupo de Ghetto'));
+  return new;
+end;
+$$;
+revoke all on function public.ghetto_notify_group_added() from public,anon,authenticated;
+drop trigger if exists ghetto_group_added_notification on public.group_members;
+create trigger ghetto_group_added_notification after insert on public.group_members for each row execute function public.ghetto_notify_group_added();
+
+do $$
+begin
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then alter publication supabase_realtime add table public.message_reactions; end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then alter publication supabase_realtime add table public.notifications; end if;
+end $$;
