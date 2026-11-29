@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-let chats=[];let activeId=null;let editingGroupId=null;let pendingFiles=[];let toastTimer;let supabase=null;let session=null;let profile=null;let realtimeChannel=null;let authMode='login';let authReady=false;let profilePreviewUrl=null;let groupPhotoPreviewUrl=null;const avatarUrlCache=new Map(),groupAvatarUrlCache=new Map(),attachmentUrlCache=new Map();const inviteFromUrl=new URLSearchParams(location.search).get('invite');let authRecoveryMode=new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
+let chats=[];let activeId=null;let editingGroupId=null;let pendingFiles=[];let toastTimer;let supabase=null;let session=null;let profile=null;let realtimeChannel=null;let notificationChannel=null;let typingChannel=null;let typingTimer=null;let typingActive=false;let notifications=[];let currentReply=null;let vapidPublicKey=null;let adminData=null;let authMode='login';let authReady=false;let profilePreviewUrl=null;let groupPhotoPreviewUrl=null;const avatarUrlCache=new Map(),groupAvatarUrlCache=new Map(),attachmentUrlCache=new Map();const inviteFromUrl=new URLSearchParams(location.search).get('invite');const requestedGroupFromUrl=new URLSearchParams(location.search).get('group');const REACTION_EMOJIS=['❤️','👍','😂','😮','😢','🔥'];let authRecoveryMode=new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
 const $=id=>document.getElementById(id);const app=document.querySelector('.app-shell');
 function active(){return chats.find(c=>c.id===activeId)||chats[0]||{id:null,name:'Tus grupos',sub:'Crea un grupo o pide acceso',avatar:'GH',kind:'avatar-group',people:[],messages:[],description:'',myRole:null}}
 function isAppAdmin(){return String(profile?.role||'').toLowerCase()==='admin'&&profile?.is_active===true}
@@ -33,7 +33,7 @@ function renderMessages(){
   $('message-area').scrollTop=$('message-area').scrollHeight
 }
 function render(){renderList();renderHeader();renderDetails();renderMessages()}
-function selectChat(id){activeId=id;const c=active();c.unread=0;render();app.classList.add('chat-open');if(supabase&&session)loadMessages(id)}
+function selectChat(id){activeId=id;const c=active();c.unread=0;render();app.classList.add('chat-open');if(supabase&&session){loadMessages(id);markGroupRead(id);setupTypingChannel(id)}}
 function esc(s=''){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 async function signedAvatar(path){if(!path||!supabase)return'';const cached=avatarUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('avatars').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir una foto de perfil:',error);return''}avatarUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
 async function signedGroupAvatar(path){if(!path||!supabase)return'';const cached=groupAvatarUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('group-avatars').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir la imagen del grupo:',error);return''}groupAvatarUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
@@ -60,6 +60,7 @@ async function handleAuthSession(next){
   authReady=true;render()
 }
 function paintProfile(){
+  $('admin-button').hidden=!isAppAdmin();
   const name=profile?.display_name||session?.user?.email?.split('@')[0]||'Invitado';
   $('profile-name').textContent=name;
   $('profile-status').textContent=profile?.status||(session?'Disponible':'Sin iniciar sesión');
@@ -266,6 +267,122 @@ async function createInvite(){
 }
 async function copyInviteLink(){const url=$('invite-url').value;if(!url)return;try{await navigator.clipboard.writeText(url);$('invite-feedback').textContent='Enlace copiado. Ya puedes pegarlo en WhatsApp.'}catch{const field=$('invite-url');field.focus();field.select();$('invite-feedback').textContent='Selecciona y copia el enlace para compartirlo.'}}
 async function shareInviteLink(){const url=$('invite-url').value;if(!url)return;if(navigator.share){try{await navigator.share({title:'Invitación a Ghetto',text:'Únete a nuestro grupo en Ghetto',url});$('invite-dialog').close()}catch(error){if(error.name!=='AbortError')$('invite-feedback').textContent='No se pudo abrir el menú de compartir. Puedes copiar el enlace.'}}else await copyInviteLink()}
+
+async function markGroupRead(groupId){
+ if(!supabase||!session||!groupId)return;
+ const readAt=new Date().toISOString(),{error}=await supabase.from('group_user_settings').upsert({group_id:groupId,user_id:session.user.id,read_at:readAt,updated_at:readAt},{onConflict:'group_id,user_id'});
+ if(error){console.warn(error);return}const c=chats.find(x=>x.id===groupId);if(c){c.readAt=readAt;c.unread=0;renderList()}
+}
+function startReply(messageId){
+ const m=active().messages.find(x=>x.id===messageId);if(!m)return;
+ currentReply={id:m.id,who:m.who,content:m.text||'Archivo adjunto'};renderReplyPreview();$('message-input').focus()
+}
+function renderReplyPreview(){
+ const box=$('reply-preview');if(!currentReply){box.hidden=true;box.innerHTML='';return}
+ box.hidden=false;box.innerHTML='<div class="reply-preview-copy"><strong>Respondiendo a '+esc(currentReply.who)+'</strong><small>'+esc(currentReply.content)+'</small></div><button type="button" aria-label="Cancelar respuesta">×</button>';
+ box.querySelector('button').addEventListener('click',()=>{currentReply=null;renderReplyPreview()})
+}
+async function toggleReaction(messageId,emoji){
+ if(!REACTION_EMOJIS.includes(emoji)||!session)return;
+ const existing=active().messages.find(m=>m.id===messageId)?.reactions?.find(r=>r.emoji===emoji&&r.mine),query=supabase.from('message_reactions');
+ const result=existing?await query.delete().eq('message_id',messageId).eq('user_id',session.user.id).eq('emoji',emoji):await query.insert({message_id:messageId,user_id:session.user.id,emoji});
+ if(result.error){toast('No se pudo guardar la reacción');console.error(result.error);return}await loadMessages(activeId)
+}
+async function pinMessage(messageId){
+ const c=active();if(!canManageGroup(c))return;
+ const {error}=await supabase.from('groups').update({pinned_message_id:messageId}).eq('id',c.id);
+ if(error){toast('No se pudo fijar el mensaje');return}c.pinnedMessageId=messageId||null;await loadMessages(c.id);toast(messageId?'Mensaje fijado':'Mensaje desfijado')
+}
+function openMessageSearch(){if(!activeId)return;$('message-search-input').value='';$('message-search-results').innerHTML='';$('message-search-dialog').showModal();$('message-search-input').focus()}
+let messageSearchTimer;
+function searchMessageHistory(){
+ clearTimeout(messageSearchTimer);messageSearchTimer=setTimeout(async()=>{
+  const term=$('message-search-input').value.trim(),box=$('message-search-results');if(term.length<2){box.innerHTML='';return}
+  const {data,error}=await supabase.from('messages').select('id,content,created_at,profiles(display_name)').eq('group_id',activeId).ilike('content','%'+term+'%').order('created_at',{ascending:false}).limit(30);
+  if(error){box.innerHTML='<div class="empty">No se pudo buscar en el historial.</div>';return}
+  box.innerHTML=(data||[]).map(m=>'<div class="search-result"><small>'+esc(m.profiles?.display_name||'Miembro')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</small><p>'+esc(m.content)+'</p><button type="button" data-search-result="'+esc(m.id)+'">Ir al mensaje</button></div>').join('')||'<div class="empty">No hay coincidencias.</div>';
+  box.querySelectorAll('[data-search-result]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.searchResult;$('message-search-dialog').close();await loadMessages(activeId);document.getElementById('message-'+id)?.scrollIntoView({behavior:'smooth',block:'center'})}))
+ },250)
+}
+async function openGroupPreferences(){
+ const c=active();if(!c.id)return;const {data}=await supabase.from('group_user_settings').select('is_muted,quiet_hours_enabled,quiet_hours_start,quiet_hours_end').eq('group_id',c.id).eq('user_id',session.user.id).maybeSingle();
+ $('group-prefs-title').textContent='Avisos · '+c.name;$('group-muted').checked=Boolean(data?.is_muted);$('quiet-enabled').checked=Boolean(data?.quiet_hours_enabled);$('quiet-start').value=String(data?.quiet_hours_start||'23:00').slice(0,5);$('quiet-end').value=String(data?.quiet_hours_end||'08:00');$('group-prefs-error').textContent='';$('group-prefs-dialog').showModal()
+}
+async function saveGroupPreferences(event){
+ event.preventDefault();const c=active();if(!c.id)return;const button=$('group-prefs-save');button.disabled=true;$('group-prefs-error').textContent='';
+ const values={group_id:c.id,user_id:session.user.id,is_muted:$('group-muted').checked,quiet_hours_enabled:$('quiet-enabled').checked,quiet_hours_start:$('quiet-start').value||'23:00',quiet_hours_end:$('quiet-end').value||'08:00',updated_at:new Date().toISOString()};
+ const {error}=await supabase.from('group_user_settings').upsert(values,{onConflict:'group_id,user_id'});
+ if(error){$('group-prefs-error').textContent='No se pudieron guardar las preferencias.';console.error(error)}else{c.settings=values;$('group-prefs-dialog').close();renderDetails();toast('Preferencias actualizadas')}button.disabled=false
+}
+async function loadNotifications(){
+ if(!supabase||!session)return;const {data,error}=await supabase.from('notifications').select('id,group_id,message_id,type,title,body,created_at,read_at').order('created_at',{ascending:false}).limit(80);
+ if(error){console.error(error);return}notifications=data||[];const unread=notifications.filter(n=>!n.read_at).length;$('notification-count').hidden=!unread;$('notification-count').textContent=unread>99?'99+':String(unread);
+ $('notifications-list').innerHTML=notifications.map(n=>'<div class="notification-item '+(n.read_at?'':'unread-item')+'"><div class="notification-item-copy"><strong>'+esc(n.title)+'</strong><small>'+esc(n.body)+' · '+new Date(n.created_at).toLocaleString('es-ES')+'</small></div><button type="button" data-notification-open="'+esc(n.id)+'">'+(n.read_at?'Ver':'Abrir')+'</button></div>').join('');
+ $('notifications-list').querySelectorAll('[data-notification-open]').forEach(b=>b.addEventListener('click',()=>openNotification(b.dataset.notificationOpen)))
+}
+async function openNotification(id){
+ const item=notifications.find(n=>n.id===id);if(!item)return;await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id);$('notifications-dialog').close();await loadNotifications();if(item.group_id&&chats.some(c=>c.id===item.group_id))selectChat(item.group_id)
+}
+async function markAllNotificationsRead(){
+ if(!supabase||!session)return;const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',session.user.id).is('read_at',null);
+ if(error){toast('No se pudieron marcar como leídas');return}await loadNotifications();toast('Notificaciones marcadas como leídas')
+}
+function base64UrlToBytes(value){
+ const padding='='.repeat((4-value.length%4)%4),base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(base64),c=>c.charCodeAt(0))
+}
+async function enablePush(){
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){toast('Este dispositivo o navegador no admite notificaciones push.');return}
+ if(!vapidPublicKey){toast('Falta configurar la clave pública VAPID en Netlify.');return}
+ const button=$('push-enable');button.disabled=true;
+ try{
+  const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Has bloqueado las notificaciones en el navegador.');
+  const registration=await navigator.serviceWorker.ready;let subscription=await registration.pushManager.getSubscription();
+  if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(vapidPublicKey)});
+  const data=subscription.toJSON(),{error}=await supabase.from('push_subscriptions').upsert({user_id:session.user.id,endpoint:data.endpoint,subscription:data,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+  if(error)throw error;toast('Notificaciones push activadas en este dispositivo.');button.textContent='Avisos activados'
+ }catch(error){toast(error.message||'No se pudieron activar las notificaciones.');console.error(error)}finally{button.disabled=false}
+}
+async function sendPushForMessage(groupId,messageId){
+ try{const {data}=await supabase.auth.getSession();await fetch('/.netlify/functions/push-notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+data.session.access_token},body:JSON.stringify({groupId,messageId})})}catch(error){console.warn(error)}
+}
+async function setupTypingChannel(groupId){
+ if(typingChannel){await supabase.removeChannel(typingChannel);typingChannel=null}$('typing-indicator').textContent='';typingActive=false;if(!groupId||!session)return;
+ typingChannel=supabase.channel('ghetto-typing-'+groupId,{config:{presence:{key:session.user.id}}}).on('presence',{event:'sync'},()=>{
+  const state=typingChannel.presenceState(),names=[];Object.entries(state).forEach(([id,rows])=>{if(id!==session.user.id&&rows.some(x=>x.typing))names.push(rows[0]?.name||'Alguien')});
+  $('typing-indicator').textContent=names.length?names.slice(0,2).join(' y ')+(names.length===1?' está escribiendo…':' están escribiendo…'):''
+ }).subscribe(status=>{if(status==='SUBSCRIBED')typingChannel.track({name:profile?.display_name||'Miembro',typing:false})})
+}
+function signalTyping(){
+ if(!typingChannel||!session)return;if(!typingActive){typingActive=true;typingChannel.track({name:profile?.display_name||'Miembro',typing:true})}
+ clearTimeout(typingTimer);typingTimer=setTimeout(()=>{typingActive=false;typingChannel?.track({name:profile?.display_name||'Miembro',typing:false})},1800)
+}
+async function adminRequest(action,payload={}){
+ const {data,error}=await supabase.auth.getSession();if(error||!data.session)throw new Error('Tu sesión ha caducado. Vuelve a entrar.');
+ const response=await fetch('/.netlify/functions/admin',{method:action==='overview'?'GET':'POST',headers:{authorization:'Bearer '+data.session.access_token,'content-type':'application/json'},body:action==='overview'?undefined:JSON.stringify({action,...payload})});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo completar la acción.');return result
+}
+async function openAdminPanel(){if(!isAppAdmin())return;$('admin-dialog').showModal();await loadAdminPanel()}
+async function loadAdminPanel(){
+ $('admin-panel-users').innerHTML='<div class="empty">Cargando usuarios…</div>';
+ try{adminData=await adminRequest('overview');renderAdminPanel()}catch(error){$('admin-panel-users').innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
+}
+function switchAdminTab(tab){
+ document.querySelectorAll('[data-admin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===tab));['users','invites','activity'].forEach(name=>$('admin-panel-'+name).hidden=name!==tab);if(!adminData)loadAdminPanel()
+}
+function renderAdminPanel(){
+ if(!adminData)return;
+ $('admin-panel-users').innerHTML=(adminData.users||[]).map(u=>'<div class="admin-user-row"><div class="avatar avatar-group">'+esc(initials(u.display_name))+'</div><div class="admin-row-copy"><strong>'+esc(u.display_name)+'</strong><small>'+esc(u.email)+' · '+(u.is_active?'Activa':'Bloqueada')+' · '+(u.last_seen_at?'Última conexión '+new Date(u.last_seen_at).toLocaleString('es-ES'):'Sin conexión registrada')+'</small></div><div class="admin-row-actions"><select data-user-role="'+esc(u.id)+'"><option value="member" '+(u.role==='member'?'selected':'')+'>Miembro</option><option value="admin" '+(u.role==='admin'?'selected':'')+'>Admin</option></select><button type="button" data-user-action="'+(u.is_active?'block':'unblock')+'" data-user-id="'+esc(u.id)+'">'+(u.is_active?'Bloquear':'Reactivar')+'</button><button type="button" class="danger" data-user-action="delete" data-user-id="'+esc(u.id)+'">Eliminar</button></div></div>').join('')||'<div class="empty">No hay usuarios.</div>';
+ $('admin-panel-invites').innerHTML=(adminData.invites||[]).map(i=>{const state=i.redeemed_at?'Utilizada':new Date(i.expires_at)<new Date()?'Caducada':'Pendiente';return '<div class="admin-invite-row"><div class="admin-row-copy"><strong>'+state+'</strong><small>Creada '+new Date(i.created_at).toLocaleString('es-ES')+' · Caduca '+new Date(i.expires_at).toLocaleString('es-ES')+'</small></div>'+(!i.redeemed_at&&state==='Pendiente'?'<button type="button" data-revoke-invite="'+esc(i.id)+'">Revocar</button>':'')+'</div>'}).join('')||'<div class="empty">No hay invitaciones.</div>';
+ const labels={user_blocked:'Bloqueó una cuenta',user_unblocked:'Reactivó una cuenta',user_deleted:'Eliminó una cuenta',user_role_changed:'Cambió un rol',invite_revoked:'Revocó una invitación'};
+ $('admin-panel-activity').innerHTML=(adminData.activity||[]).map(a=>'<div class="activity-row"><div class="activity-copy"><strong>'+esc(labels[a.action]||a.action)+'</strong><small>'+new Date(a.created_at).toLocaleString('es-ES')+' · '+esc(a.details?.name||a.details?.role||'')+'</small></div></div>').join('')||'<div class="empty">Todavía no hay actividad administrativa registrada.</div>';
+ $('admin-panel-users').querySelectorAll('[data-user-action]').forEach(button=>button.addEventListener('click',async()=>{
+  const action=button.dataset.userAction,id=button.dataset.userId;if(action==='delete'&&!confirm('¿Eliminar definitivamente esta cuenta? Se borrarán también sus mensajes y pertenencias a grupos.'))return;if(action==='block'&&!confirm('¿Bloquear esta cuenta? Dejará de acceder a Ghetto.'))return;
+  button.disabled=true;try{await adminRequest(action,{userId:id});await loadAdminPanel();toast(action==='delete'?'Cuenta eliminada':action==='block'?'Cuenta bloqueada':'Cuenta reactivada')}catch(error){toast(error.message);button.disabled=false}
+ }));
+ $('admin-panel-users').querySelectorAll('[data-user-role]').forEach(select=>select.addEventListener('change',async()=>{try{await adminRequest('set_role',{userId:select.dataset.userRole,role:select.value});await loadAdminPanel();toast('Rol actualizado')}catch(error){toast(error.message);await loadAdminPanel()}}));
+ $('admin-panel-invites').querySelectorAll('[data-revoke-invite]').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('¿Revocar esta invitación?'))return;button.disabled=true;try{await adminRequest('revoke_invite',{inviteId:button.dataset.revokeInvite});await loadAdminPanel();toast('Invitación revocada')}catch(error){toast(error.message);button.disabled=false}}))
+}
+
 const allowedAttachmentTypes=new Set(['image/jpeg','image/png','image/gif','image/webp','application/pdf','text/plain','application/zip','application/x-zip-compressed','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','video/mp4','video/webm','audio/mpeg','audio/ogg','audio/wav','audio/webm']);
 function chooseAttachments(){if(!session){toast('Inicia sesión para adjuntar archivos');return}if(!activeId){toast('Abre un grupo antes de adjuntar archivos');return}$('attachment-input').click()}
 function addAttachments(fileList){for(const file of fileList){if(!allowedAttachmentTypes.has(file.type)){toast(`No se admite el formato de ${file.name}. Prueba con una imagen, PDF, documento, audio o vídeo.`);continue}if(file.size>10*1024*1024){toast(`${file.name} supera el límite de 10 MB.`);continue}if(pendingFiles.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))continue;if(pendingFiles.length>=5){toast('Puedes adjuntar hasta 5 archivos por mensaje.');break}if(pendingFiles.reduce((sum,f)=>sum+f.size,0)+file.size>20*1024*1024){toast('El total de archivos por mensaje no puede superar 20 MB.');break}pendingFiles.push(file)}renderPendingAttachments()}
@@ -299,7 +416,8 @@ document.addEventListener('click',e=>{
   openImageLightbox(image.currentSrc||image.src,image.alt||'')
 },true);
 
-$('composer').addEventListener('submit',sendMessage);$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
+$('composer').addEventListener('submit',sendMessage);$('message-input').addEventListener('input',signalTyping);$('attachment-input').addEventListener('change',e=>{addAttachments(e.target.files);e.target.value=''});document.querySelector('.attach-button').addEventListener('click',chooseAttachments);$('search').addEventListener('input',renderList);$('new-chat').addEventListener('click',()=>openGroupDialog());
 $('invite-copy').addEventListener('click',copyInviteLink);$('invite-share').addEventListener('click',shareInviteLink);$('invite-close').addEventListener('click',()=>$('invite-dialog').close());$('invite-done').addEventListener('click',()=>$('invite-dialog').close());
 $('filter-button').addEventListener('click',()=>toast('Mostrando todos tus grupos'));$('profile-edit').addEventListener('click',openProfileEditor);$('profile-form').addEventListener('submit',saveProfile);$('profile-avatar-input').addEventListener('change',previewChosenPhoto);$('profile-display-name').addEventListener('input',()=>{if(!$('profile-avatar-input').files?.length)setProfilePhotoPreview(profile?.avatar_url)});$('profile-dialog').addEventListener('close',()=>{if(profilePreviewUrl){URL.revokeObjectURL(profilePreviewUrl);profilePreviewUrl=null}});$('profile-close').addEventListener('click',()=>$('profile-dialog').close());$('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());$('group-form').addEventListener('submit',saveGroup);$('group-avatar-input').addEventListener('change',previewGroupPhoto);$('group-name-input').addEventListener('input',()=>{if(!$('group-avatar-input').files?.length)setGroupPhotoPreview(active()?.avatarUrl||'',$('group-name-input').value||'GH')});$('group-dialog').addEventListener('close',()=>{if(groupPhotoPreviewUrl){URL.revokeObjectURL(groupPhotoPreviewUrl);groupPhotoPreviewUrl=null}});$('group-close').addEventListener('click',()=>$('group-dialog').close());$('group-cancel').addEventListener('click',()=>$('group-dialog').close());$('members-close').addEventListener('click',()=>$('members-dialog').close());$('profile-logout').addEventListener('click',async()=>{if(supabase&&session){await supabase.auth.signOut();return}toast('Inicia sesión para cerrar tu cuenta')});
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));render();initializeBackend();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+$('notifications-button').addEventListener('click',()=>{$('notifications-dialog').showModal();loadNotifications()});$('admin-button').addEventListener('click',openAdminPanel);$('notifications-read-all').addEventListener('click',markAllNotificationsRead);$('push-enable').addEventListener('click',enablePush);$('message-search-input').addEventListener('input',searchMessageHistory);$('group-prefs-form').addEventListener('submit',saveGroupPreferences);document.querySelectorAll('[data-close-dialog]').forEach(b=>b.addEventListener('click',()=>$ (b.dataset.closeDialog).close()));document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>switchAdminTab(b.dataset.adminTab)));render();initializeBackend();
