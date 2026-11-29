@@ -122,7 +122,7 @@ async function saveProfile(e){
 function initials(name){return String(name||'G').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}
 async function loadMessages(groupId=activeId){
  if(!supabase||!session||!groupId)return;const target=chats.find(c=>c.id===groupId);if(!target)return;
- const {data,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles(display_name,avatar_path)').eq('group_id',groupId).order('created_at',{ascending:false}).limit(150);
+ const {data,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles!messages_user_id_fkey(display_name,avatar_path)').eq('group_id',groupId).order('created_at',{ascending:false}).limit(150);
  if(error){toast('No se pudieron cargar los mensajes');console.error(error);return}
  const rows=(data||[]).reverse(),ids=rows.map(m=>m.id),{data:reactionRows}=ids.length?await supabase.from('message_reactions').select('message_id,user_id,emoji').in('message_id',ids):{data:[]};
  const byId=new Map(rows.map(m=>[m.id,m])),reactionMap=new Map();
@@ -149,8 +149,8 @@ async function loadGroups(preferredId=activeId){
   const settingsByGroup=new Map((settingsRows||[]).map(row=>[row.group_id,row]));
   const loaded=await Promise.all((groupRows||[]).map(async g=>{
     const [memberResult,messageResult]=await Promise.all([
-      supabase.from('group_members').select('user_id,role,profiles(display_name,avatar_path)').eq('group_id',g.id),
-      supabase.from('messages').select('id,user_id,content,attachments,created_at,profiles(display_name,avatar_path)').eq('group_id',g.id).order('created_at',{ascending:false}).limit(150)
+      supabase.from('group_members').select('user_id,role,profiles!group_members_user_id_fkey(display_name,avatar_path)').eq('group_id',g.id),
+      supabase.from('messages').select('id,user_id,content,attachments,created_at,profiles!messages_user_id_fkey(display_name,avatar_path)').eq('group_id',g.id).order('created_at',{ascending:false}).limit(150)
     ]);
     if(memberResult.error)console.error('Error al cargar miembros del grupo:',memberResult.error);
     if(messageResult.error)console.error('Error al cargar mensajes del grupo:',messageResult.error);
@@ -327,7 +327,7 @@ let messageSearchTimer;
 function searchMessageHistory(){
  clearTimeout(messageSearchTimer);messageSearchTimer=setTimeout(async()=>{
   const term=$('message-search-input').value.trim(),box=$('message-search-results');if(term.length<2){box.innerHTML='';return}
-  const {data,error}=await supabase.from('messages').select('id,content,created_at,profiles(display_name)').eq('group_id',activeId).ilike('content','%'+term+'%').order('created_at',{ascending:false}).limit(30);
+  const {data,error}=await supabase.from('messages').select('id,content,created_at,profiles!messages_user_id_fkey(display_name)').eq('group_id',activeId).ilike('content','%'+term+'%').order('created_at',{ascending:false}).limit(30);
   if(error){box.innerHTML='<div class="empty">No se pudo buscar en el historial.</div>';return}
   box.innerHTML=(data||[]).map(m=>'<div class="search-result"><small>'+esc(m.profiles?.display_name||'Miembro')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</small><p>'+esc(m.content)+'</p><button type="button" data-search-result="'+esc(m.id)+'">Ir al mensaje</button></div>').join('')||'<div class="empty">No hay coincidencias.</div>';
   box.querySelectorAll('[data-search-result]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.searchResult;$('message-search-dialog').close();await openSearchResult(id)}))
@@ -338,7 +338,7 @@ async function openSearchResult(id){
  if(!m){
   const {data:row,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles(display_name,avatar_path)').eq('id',id).maybeSingle();
   if(error||!row){toast('No se pudo abrir ese mensaje');return}
-  let parent=null;if(row.reply_to_id){const {data:p}=await supabase.from('messages').select('id,content,profiles(display_name)').eq('id',row.reply_to_id).maybeSingle();parent=p}
+  let parent=null;if(row.reply_to_id){const {data:p}=await supabase.from('messages').select('id,content,profiles!messages_user_id_fkey(display_name)').eq('id',row.reply_to_id).maybeSingle();parent=p}
   const {data:reactions}=await supabase.from('message_reactions').select('message_id,user_id,emoji').eq('message_id',id);
   const reactionList=[];(reactions||[]).forEach(r=>{let item=reactionList.find(x=>x.emoji===r.emoji);if(!item){item={emoji:r.emoji,count:0,mine:false};reactionList.push(item)}item.count++;if(r.user_id===session.user.id)item.mine=true});
   const mine=row.user_id===session.user.id,name=row.profiles?.display_name||'Miembro',d=new Date(row.created_at),attachments=await Promise.all((row.attachments||[]).map(async a=>({...a,url:await signedAttachment(a.path)})));
