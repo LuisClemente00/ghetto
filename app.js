@@ -49,9 +49,9 @@ function renderMessages(){
 async function signedStoryMedia(path){
  if(!path||!supabase)return'';
  const cached=storyMediaUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;
- const {data,error}=await supabase.storage.from('story-media').createSignedUrl(path,3600);
+ const {data,error}=await supabase.storage.from('story-media').createSignedUrl(path,300);
  if(error){console.warn('No se pudo abrir un estado:',error);return''}
- storyMediaUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl
+ storyMediaUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+270000});return data.signedUrl
 }
 async function loadStories(){
  if(!supabase||!session){stories=[];renderStoriesRail();return}
