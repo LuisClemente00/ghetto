@@ -519,3 +519,20 @@ for insert to authenticated with check (
   and exists(select 1 from public.group_members gm where gm.group_id=split_part((select realtime.topic()),':',2)::uuid and gm.user_id=(select auth.uid()))
   and public.is_active_member()
 );
+
+
+-- Cover foreign keys used by joins, cascades and notification lookups.
+create index if not exists activity_logs_actor_idx on public.activity_logs(actor_id);
+create index if not exists activity_logs_group_idx on public.activity_logs(group_id);
+create index if not exists activity_logs_target_user_idx on public.activity_logs(target_user_id);
+create index if not exists group_user_settings_user_idx on public.group_user_settings(user_id);
+create index if not exists groups_created_by_idx on public.groups(created_by);
+create index if not exists groups_pinned_message_idx on public.groups(pinned_message_id);
+create index if not exists invites_created_by_idx on public.invites(created_by);
+create index if not exists invites_redeemed_by_idx on public.invites(redeemed_by);
+create index if not exists message_reactions_user_idx on public.message_reactions(user_id);
+create index if not exists messages_reply_to_idx on public.messages(reply_to_id);
+create index if not exists messages_user_idx on public.messages(user_id);
+create index if not exists notifications_actor_idx on public.notifications(actor_id);
+create index if not exists notifications_group_idx on public.notifications(group_id);
+create index if not exists notifications_message_idx on public.notifications(message_id);
