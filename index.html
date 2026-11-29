@@ -82,6 +82,7 @@
     <dialog class="profile-dialog group-dialog" id="group-dialog" aria-labelledby="group-dialog-title">
       <form id="group-form" method="dialog">
         <div class="dialog-heading"><div><p class="auth-eyebrow">TU GRUPO</p><h2 id="group-dialog-title">Crear grupo</h2></div><button class="icon-button" type="button" id="group-close" aria-label="Cerrar">×</button></div>
+        <label for="group-avatar-input">Imagen del grupo</label><div class="group-photo-field"><div class="group-avatar-preview avatar avatar-group" id="group-avatar-preview">GH</div><div class="group-photo-pick"><input id="group-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" /><small>JPG, PNG o WebP. Se ajusta para el grupo.</small></div></div>
         <label for="group-name-input">Nombre</label><input id="group-name-input" maxlength="60" minlength="2" required placeholder="Ej. Los de siempre" />
         <label for="group-description-input">Descripción</label><textarea id="group-description-input" maxlength="200" rows="3" placeholder="¿De qué va este grupo?"></textarea>
         <p class="profile-save-error" id="group-save-error" role="alert"></p>
@@ -96,6 +97,6 @@
         <p class="profile-save-error" id="members-save-error" role="alert"></p>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=8"></script>
+    <script type="module" src="/app.js?v=9"></script>
   </body>
 </html>
