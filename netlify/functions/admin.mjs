@@ -66,9 +66,23 @@ export default async request=>{
     }
     const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","admin").eq("is_active",true);
     if(target.role==="admin"&&(count||0)<=1)return json({error:"No puedes eliminar el último administrador activo."},409);
-    await log(admin,user.id,"user_deleted",targetId,{name:target.display_name});
+    const {data:ownedFiles,error:fileLookupError}=await admin.rpc("ghetto_user_storage_objects",{_user_id:targetId});
+    if(fileLookupError)return json({error:"No se pudieron preparar los archivos de esta cuenta para su eliminación."},500);
+    const byBucket=new Map();
+    for(const file of ownedFiles||[]){if(!byBucket.has(file.bucket_id))byBucket.set(file.bucket_id,[]);byBucket.get(file.bucket_id).push(file.name)}
+    for(const [bucket,names] of byBucket){
+      for(let offset=0;offset<names.length;offset+=100){
+        const {error:removeError}=await admin.storage.from(bucket).remove(names.slice(offset,offset+100));
+        if(removeError)return json({error:"No se pudieron eliminar todos los archivos de esta cuenta. La cuenta no se ha eliminado."},500);
+      }
+      if(bucket==="group-avatars"){
+        const {error:clearError}=await admin.from("groups").update({avatar_path:null}).in("avatar_path",names);
+        if(clearError)console.warn("[admin] Could not clear deleted group avatar paths",clearError.message);
+      }
+    }
+    await log(admin,user.id,"user_deleted",targetId,{name:target.display_name,storage_files_removed:(ownedFiles||[]).length});
     const {error}=await admin.auth.admin.deleteUser(targetId);
-    if(error)return json({error:"No se pudo eliminar la cuenta."},500);
+    if(error)return json({error:"No se pudo eliminar la cuenta. Comprueba si quedan archivos asociados."},500);
     return json({ok:true});
   }
   if(action==="revoke_invite"){
