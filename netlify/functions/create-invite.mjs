@@ -5,8 +5,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 
 export default async (request) => {
   if (request.method !== "POST") return json({ error: "Método no permitido." }, 405);
-  const { SUPABASE_URL, SUPABASE_ANON_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return json({ error: "El servidor aún no está configurado." }, 503);
+  const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) return json({ error: "El servidor aún no está configurado." }, 503);
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "Inicia sesión para crear una invitación." }, 401);
   const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -24,10 +24,16 @@ export default async (request) => {
   const code = `GHETTO-${randomBytes(12).toString("hex").toUpperCase()}`;
   const codeHash = createHash("sha256").update(code).digest("hex");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { error } = await userClient.rpc("create_ghetto_invite", { _code_hash: codeHash, _expires_at: expiresAt });
+  const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error } = await adminClient.from("invites").insert({
+    code_hash: codeHash,
+    created_by: auth.user.id,
+    expires_at: expiresAt,
+  });
   if (error) {
     console.error("[create-invite] No se pudo guardar la invitación:", error.code, error.message);
-    if (error.code === "42501") return json({ error: "Tu cuenta no tiene permisos de administrador para invitar." }, 403);
     return json({ error: "No se pudo guardar la invitación. Recarga la app e inténtalo de nuevo." }, 500);
   }
   const inviteUrl = new URL("/", request.url);
