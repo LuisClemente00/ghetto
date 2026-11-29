@@ -33,7 +33,8 @@ export default async request=>{
     const emailById=new Map((authUsers.users||[]).map(u=>[u.id,u.email||""]));
     return json({
       users:(profiles||[]).map(p=>({...p,email:emailById.get(p.id)||""})),
-      invites:invites||[],activity:logs||[]
+      invites:invites||[],
+      activity:(logs||[]).map(row=>({...row,actor_name:profiles?.find(p=>p.id===row.actor_id)?.display_name||"Sistema",target_name:profiles?.find(p=>p.id===row.target_user_id)?.display_name||""}))
     });
   }
   let input;try{input=await request.json()}catch{return json({error:"Solicitud no válida."},400)}
