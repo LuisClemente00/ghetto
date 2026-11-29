@@ -68,6 +68,7 @@ async function handleAuthSession(next){
   document.querySelector('.composer-note').textContent='';document.querySelector('.composer-note').classList.remove('connected');
   await loadGroups(requestedGroupFromUrl||activeId);
   if(requestedGroupFromUrl&&chats.some(c=>c.id===requestedGroupFromUrl)){activeId=requestedGroupFromUrl;app.classList.add('chat-open');history.replaceState({},'',location.pathname)}
+  if(activeId)await loadMessages(activeId);
   if(realtimeChannel)await supabase.removeChannel(realtimeChannel);if(notificationChannel)await supabase.removeChannel(notificationChannel);
   realtimeChannel=supabase.channel('ghetto-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{if(payload.new?.group_id===activeId)loadMessages(activeId);else loadGroups(activeId)}).on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups(activeId)).on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>loadMessages(activeId)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('Se perdió la conexión en tiempo real. Reintentando…')});
   notificationChannel=supabase.channel('ghetto-notifications-'+session.user.id).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+session.user.id},()=>loadNotifications()).subscribe();await loadNotifications();
@@ -156,7 +157,7 @@ async function loadGroups(preferredId=activeId){
     const roster=await Promise.all((memberResult.data||[]).map(async m=>{const name=m.profiles?.display_name||'Miembro';const memberRole=m.role==='owner'?'propietario':m.role==='admin'?'admin del grupo':'miembro';return[initials(name),'avatar-group',name,m.user_id===session.user.id?'tú':memberRole,m.role,await signedAvatar(m.profiles?.avatar_path)]}));
     const messages=await Promise.all((messageResult.data||[]).reverse().map(async m=>{const name=m.profiles?.display_name||'Miembro';const mine=m.user_id===session.user.id;const d=new Date(m.created_at);const attachments=await Promise.all((Array.isArray(m.attachments)?m.attachments:[]).map(async a=>({...a,url:await signedAttachment(a.path)})));return{who:mine?'Tú':name,initials:initials(mine?(profile?.display_name||name):name),avatarUrl:await signedAvatar(m.profiles?.avatar_path),kind:mine?'avatar-me':'avatar-group',text:m.content,attachments,time:d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),mine}}));
     const memberRole=roleByGroup.get(g.id)||(isAppAdmin()?'admin':null);
-    const settings=settingsByGroup.get(g.id)||{is_muted:false,quiet_hours_enabled:false,quiet_hours_start:'23:00',quiet_hours_end:'08:00',read_at:new Date(0).toISOString()};
+    const settings=settingsByGroup.get(g.id)||{is_muted:false,quiet_hours_enabled:false,quiet_hours_start:'23:00',quiet_hours_end:'08:00',read_at:new Date().toISOString()};
      const unread=(messageResult.data||[]).filter(m=>m.user_id!==session.user.id&&new Date(m.created_at)>new Date(settings.read_at)).length;
      return{id:g.id,name:g.name,sub:roster.length+' miembros',description:g.description||'',avatar:initials(g.name)||'GH',avatarPath:g.avatar_path||null,avatarUrl:await signedGroupAvatar(g.avatar_path),kind:'avatar-group',time:'',unread,group:true,createdBy:g.created_by,myRole:memberRole,people:roster,messages,pinnedMessageId:g.pinned_message_id||null,settings,readAt:settings.read_at}
   }));
@@ -299,7 +300,7 @@ async function updateLastSeen(){if(!supabase||!session||Date.now()-lastSeenWrite
 async function markGroupRead(groupId){
  if(!supabase||!session||!groupId)return;
  const readAt=new Date().toISOString(),{error}=await supabase.from('group_user_settings').upsert({group_id:groupId,user_id:session.user.id,read_at:readAt,updated_at:readAt},{onConflict:'group_id,user_id'});
- if(error){console.warn(error);return}const c=chats.find(x=>x.id===groupId);if(c){c.readAt=readAt;c.unread=0;renderList()}
+ if(error){console.warn(error);return}const c=chats.find(x=>x.id===groupId);if(c){c.readAt=readAt;c.unread=0;renderList();if(groupId===activeId)renderMessages()}
 }
 function startReply(messageId){
  const m=active().messages.find(x=>x.id===messageId);if(!m)return;
@@ -375,7 +376,7 @@ async function sendPushForMessage(groupId,messageId){
 }
 async function setupTypingChannel(groupId){
  if(typingChannel){await supabase.removeChannel(typingChannel);typingChannel=null}$('typing-indicator').textContent='';typingActive=false;if(!groupId||!session)return;
- typingChannel=supabase.channel('ghetto-typing-'+groupId,{config:{presence:{key:session.user.id}}}).on('presence',{event:'sync'},()=>{
+ typingChannel=supabase.channel('ghetto-typing:'+groupId,{config:{private:true,presence:{key:session.user.id}}}).on('presence',{event:'sync'},()=>{
   const state=typingChannel.presenceState(),names=[];Object.entries(state).forEach(([id,rows])=>{if(id!==session.user.id&&rows.some(x=>x.typing))names.push(rows[0]?.name||'Alguien')});
   $('typing-indicator').textContent=names.length?names.slice(0,2).join(' y ')+(names.length===1?' está escribiendo…':' están escribiendo…'):''
  }).subscribe(status=>{if(status==='SUBSCRIBED')typingChannel.track({name:profile?.display_name||'Miembro',typing:false})})
@@ -401,7 +402,7 @@ function renderAdminPanel(){
  if(!adminData)return;
  $('admin-panel-users').innerHTML=(adminData.users||[]).map(u=>'<div class="admin-user-row"><div class="avatar avatar-group">'+esc(initials(u.display_name))+'</div><div class="admin-row-copy"><strong>'+esc(u.display_name)+'</strong><small>'+esc(u.email)+' · '+(u.is_active?'Activa':'Bloqueada')+' · '+(u.last_seen_at?'Última conexión '+new Date(u.last_seen_at).toLocaleString('es-ES'):'Sin conexión registrada')+'</small></div><div class="admin-row-actions"><select data-user-role="'+esc(u.id)+'"><option value="member" '+(u.role==='member'?'selected':'')+'>Miembro</option><option value="admin" '+(u.role==='admin'?'selected':'')+'>Admin</option></select><button type="button" data-user-action="'+(u.is_active?'block':'unblock')+'" data-user-id="'+esc(u.id)+'">'+(u.is_active?'Bloquear':'Reactivar')+'</button><button type="button" class="danger" data-user-action="delete" data-user-id="'+esc(u.id)+'">Eliminar</button></div></div>').join('')||'<div class="empty">No hay usuarios.</div>';
  $('admin-panel-invites').innerHTML=(adminData.invites||[]).map(i=>{const state=i.redeemed_at?'Utilizada':new Date(i.expires_at)<new Date()?'Caducada':'Pendiente';return '<div class="admin-invite-row"><div class="admin-row-copy"><strong>'+state+'</strong><small>Creada '+new Date(i.created_at).toLocaleString('es-ES')+' · Caduca '+new Date(i.expires_at).toLocaleString('es-ES')+'</small></div>'+(!i.redeemed_at&&state==='Pendiente'?'<button type="button" data-revoke-invite="'+esc(i.id)+'">Revocar</button>':'')+'</div>'}).join('')||'<div class="empty">No hay invitaciones.</div>';
- const labels={user_blocked:'Bloqueó una cuenta',user_unblocked:'Reactivó una cuenta',user_deleted:'Eliminó una cuenta',user_role_changed:'Cambió un rol',invite_revoked:'Revocó una invitación'};
+ const labels={user_blocked:'Bloqueó una cuenta',user_unblocked:'Reactivó una cuenta',user_deleted:'Eliminó una cuenta',user_role_changed:'Cambió un rol',invite_revoked:'Revocó una invitación',group_created:'Creó un grupo',group_updated:'Actualizó un grupo',group_deleted:'Eliminó un grupo',member_added:'Añadió a alguien a un grupo',member_removed:'Quitó a alguien de un grupo'};
  $('admin-panel-activity').innerHTML=(adminData.activity||[]).map(a=>'<div class="activity-row"><div class="activity-copy"><strong>'+esc(labels[a.action]||a.action)+'</strong><small>'+new Date(a.created_at).toLocaleString('es-ES')+' · '+esc(a.details?.name||a.details?.role||'')+'</small></div></div>').join('')||'<div class="empty">Todavía no hay actividad administrativa registrada.</div>';
  $('admin-panel-users').querySelectorAll('[data-user-action]').forEach(button=>button.addEventListener('click',async()=>{
   const action=button.dataset.userAction,id=button.dataset.userId;if(action==='delete'&&!confirm('¿Eliminar definitivamente esta cuenta? Se borrarán también sus mensajes y pertenencias a grupos.'))return;if(action==='block'&&!confirm('¿Bloquear esta cuenta? Dejará de acceder a Ghetto.'))return;
