@@ -8,6 +8,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists status text not null default 'Disponible' check (char_length(status) <= 60);
+alter table public.profiles add column if not exists avatar_path text;
 
 create table if not exists public.invites (
   id uuid primary key default gen_random_uuid(),
@@ -44,7 +45,7 @@ alter table public.messages enable row level security;
 
 revoke all on public.profiles, public.invites, public.messages from anon, authenticated;
 grant select on public.profiles to authenticated;
-grant update (display_name, status) on public.profiles to authenticated;
+grant update (display_name, status, avatar_path) on public.profiles to authenticated;
 
 drop policy if exists "active members update own display name" on public.profiles;
 create policy "active members update own display name" on public.profiles for update to authenticated
@@ -152,7 +153,7 @@ grant delete on public.groups to authenticated;
 grant select, insert, update, delete on public.group_members to authenticated;
 grant select, insert on public.messages to authenticated;
 grant select on public.profiles to authenticated;
-grant update (display_name, status) on public.profiles to authenticated;
+grant update (display_name, status, avatar_path) on public.profiles to authenticated;
 
 drop policy if exists "active members read groups" on public.groups;
 create policy "active members read their groups" on public.groups for select to authenticated
@@ -201,3 +202,21 @@ begin
   end if;
 end;
 $$;
+
+-- Private profile images: signed URLs are shown only to active Ghetto members.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists "active members read Ghetto avatars" on storage.objects;
+create policy "active members read Ghetto avatars" on storage.objects for select to authenticated
+  using (bucket_id='avatars' and public.is_active_member());
+drop policy if exists "members upload own Ghetto avatar" on storage.objects;
+create policy "members upload own Ghetto avatar" on storage.objects for insert to authenticated
+  with check (bucket_id='avatars' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "members update own Ghetto avatar" on storage.objects;
+create policy "members update own Ghetto avatar" on storage.objects for update to authenticated
+  using (bucket_id='avatars' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text)
+  with check (bucket_id='avatars' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "members delete own Ghetto avatar" on storage.objects;
+create policy "members delete own Ghetto avatar" on storage.objects for delete to authenticated
+  using (bucket_id='avatars' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
