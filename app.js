@@ -336,7 +336,7 @@ function searchMessageHistory(){
 async function openSearchResult(id){
  const c=active();let m=c.messages.find(x=>x.id===id);
  if(!m){
-  const {data:row,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles(display_name,avatar_path)').eq('id',id).maybeSingle();
+  const {data:row,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles!messages_user_id_fkey(display_name,avatar_path)').eq('id',id).maybeSingle();
   if(error||!row){toast('No se pudo abrir ese mensaje');return}
   let parent=null;if(row.reply_to_id){const {data:p}=await supabase.from('messages').select('id,content,profiles!messages_user_id_fkey(display_name)').eq('id',row.reply_to_id).maybeSingle();parent=p}
   const {data:reactions}=await supabase.from('message_reactions').select('message_id,user_id,emoji').eq('message_id',id);
