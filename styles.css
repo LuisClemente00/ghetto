@@ -520,3 +520,35 @@ body{font-size:15px}
   .message-tools{gap:4px}
   .message-tools button{padding-left:7px;padding-right:7px;font-size:11px}
 }
+
+
+/* Las burbujas se ajustan al contenido, sin ocupar ancho vacío. */
+.message-row .bubble-wrap{
+  display:flex;
+  flex:0 1 auto;
+  flex-direction:column;
+  align-items:flex-start;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+}
+.message-row.mine .bubble-wrap{align-items:flex-end}
+.message-row .bubble{
+  display:inline-block;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.message-row .bubble-meta,
+.message-row .message-tools,
+.message-row .message-reactions{
+  max-width:100%;
+}
+.message-row .bubble-meta{align-self:stretch}
+.message-row .message-tools{align-self:flex-start}
+.message-row.mine .message-tools{align-self:flex-end}
+.message-row .message-reactions{align-self:flex-start}
+.message-row.mine .message-reactions{align-self:flex-end}
