@@ -37,9 +37,9 @@
           <button class="icon-button" id="new-chat" aria-label="Crear grupo" title="Crear grupo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </header>
         <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div>
-        <div class="section-label"><span>TUS CHATS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos">Todos <span>⌄</span></button></div>
+        <div class="section-label"><span>TUS GRUPOS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos los grupos">Todos <span>⌄</span></button></div>
         <nav id="chat-list" class="chat-list"></nav>
-        <footer class="profile-card"><div class="avatar avatar-me" id="profile-avatar">LC<span class="presence"></span></div><div class="profile-copy"><strong id="profile-name">Invitado</strong><span id="profile-status">Modo de prueba</span><span class="profile-role" id="profile-role"></span></div><button class="icon-button profile-edit-button" id="profile-edit" aria-label="Editar perfil" title="Editar perfil">✎</button><button class="icon-button more-button" id="profile-logout" aria-label="Cerrar sesión" title="Cerrar sesión">↗</button></footer>
+        <footer class="profile-card"><div class="avatar avatar-me" id="profile-avatar">LC<span class="presence"></span></div><div class="profile-copy"><strong id="profile-name">Invitado</strong><span id="profile-status">Sin iniciar sesión</span><span class="profile-role" id="profile-role"></span></div><button class="icon-button profile-edit-button" id="profile-edit" aria-label="Editar perfil" title="Editar perfil">✎</button><button class="icon-button more-button" id="profile-logout" aria-label="Cerrar sesión" title="Cerrar sesión">↗</button></footer>
       </aside>
 
       <section class="conversation" aria-label="Chat">
@@ -51,7 +51,7 @@
           <button type="button" class="icon-button emoji-button" aria-label="Emoji" title="Emoji">☺</button>
           <button class="send-button" aria-label="Enviar mensaje" title="Enviar"><svg viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="M10.1 13.9 21 3"/></svg></button>
         </form>
-        <div class="composer-note">Tus mensajes aparecen solo en este dispositivo en esta demo</div>
+        <div class="composer-note">Inicia sesión para ver y enviar mensajes</div>
       </section>
       <aside class="details" id="details"></aside>
     </main>
