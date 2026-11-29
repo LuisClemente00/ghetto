@@ -17,7 +17,11 @@ export default async (request) => {
   if (!/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || displayName.length < 1 || !/^[A-Z0-9-]{6,40}$/.test(code)) return json({ error: "Revisa el correo, el nombre, la contraseña y el código." }, 400);
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: invite, error: lookupError } = await admin.from("invites").select("id").eq("code_hash", hashCode(code)).is("redeemed_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
-  if (lookupError || !invite) return json({ error: "El código no es válido, ha caducado o ya se usó." }, 400);
+  if (lookupError) {
+    console.error("[register] No se pudo consultar la invitación en Supabase:", lookupError.code, lookupError.message);
+    return json({ error: "No se pudo verificar la invitación por un problema de conexión o configuración del servidor. El código no se ha consumido; inténtalo más tarde o avisa al administrador." }, 503);
+  }
+  if (!invite) return json({ error: "El código no es válido, ha caducado o ya se usó." }, 400);
   const { data: created, error: createError } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: displayName } });
   if (createError || !created.user) return json({ error: createError?.message || "No se pudo crear la cuenta." }, 400);
   const { data: redeemed, error: redeemError } = await admin.from("invites").update({ redeemed_at: new Date().toISOString(), redeemed_by: created.user.id }).eq("id", invite.id).is("redeemed_at", null).select("id").maybeSingle();
