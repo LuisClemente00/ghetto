@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101111" />
+    <meta name="description" content="Ghetto — tu grupo, en un mismo sitio." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>Ghetto — conversaciones</title>
+  </head>
+  <body>
+    <section class="auth-gate" id="auth-gate" hidden aria-label="Acceso a Ghetto">
+      <div class="auth-card">
+        <a class="brand auth-brand" href="#"><span class="brand-mark">g</span><span>ghetto<span class="brand-dot">.</span></span></a>
+        <p class="auth-eyebrow">TU GRUPO, EN UN MISMO SITIO</p>
+        <h1 id="auth-title">Qué bueno verte.</h1>
+        <p class="auth-description" id="auth-description">Entra a Ghetto para seguir la conversación.</p>
+        <form id="auth-form">
+          <label id="display-name-wrap" hidden>Cómo te llamas<input id="display-name" autocomplete="name" maxlength="40" placeholder="Tu nombre" /></label>
+          <label>Correo electrónico<input id="auth-email" type="email" autocomplete="email" required placeholder="tu@correo.com" /></label>
+          <label>Contraseña<input id="auth-password" type="password" autocomplete="current-password" required minlength="8" placeholder="Mínimo 8 caracteres" /></label>
+          <label id="invite-code-wrap" hidden>Código de invitación<input id="invite-code" autocomplete="off" placeholder="GHETTO-XXXXXX" /></label>
+          <button id="auth-submit" class="auth-submit">Entrar</button>
+          <p class="auth-error" id="auth-error" role="alert"></p>
+        </form>
+        <button id="auth-mode" class="auth-mode">¿Tienes invitación? Crear cuenta</button>
+        <p class="auth-footnote">El registro está limitado a invitaciones del administrador.</p>
+      </div>
+    </section>
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Conversaciones">
+        <header class="side-header">
+          <a class="brand" href="#" aria-label="Ghetto, inicio"><span class="brand-mark">g</span><span>ghetto<span class="brand-dot">.</span></span></a>
+          <button class="icon-button" id="new-chat" aria-label="Nueva conversación" title="Nueva conversación"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </header>
+        <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div>
+        <div class="section-label"><span>TUS CHATS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos">Todos <span>⌄</span></button></div>
+        <nav id="chat-list" class="chat-list"></nav>
+        <footer class="profile-card"><div class="avatar avatar-me">LC<span class="presence"></span></div><div class="profile-copy"><strong>Luis Clemente</strong><span>Disponible</span></div><button class="icon-button more-button" aria-label="Más opciones">···</button></footer>
+      </aside>
+
+      <section class="conversation" aria-label="Chat">
+        <header class="conversation-header" id="conversation-header"></header>
+        <div class="message-area" id="message-area"><div class="messages" id="messages"></div></div>
+        <form class="composer" id="composer">
+          <button type="button" class="icon-button attach-button" aria-label="Adjuntar archivo" title="Adjuntar archivo"><svg viewBox="0 0 24 24"><path d="m20 11.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button>
+          <label class="sr-only" for="message-input">Escribe un mensaje</label><input id="message-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="1200" />
+          <button type="button" class="icon-button emoji-button" aria-label="Emoji" title="Emoji">☺</button>
+          <button class="send-button" aria-label="Enviar mensaje" title="Enviar"><svg viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="M10.1 13.9 21 3"/></svg></button>
+        </form>
+        <div class="composer-note">Tus mensajes aparecen solo en este dispositivo en esta demo</div>
+      </section>
+      <aside class="details" id="details"></aside>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
