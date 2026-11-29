@@ -69,3 +69,31 @@ button,.chat-item{-webkit-tap-highlight-color:transparent}
   .profile-card{height:58px;min-height:58px}
   .auth-gate{align-items:start}
 }
+.attachment-preview{max-width:806px;width:calc(100% - 44px);margin:0 auto 8px;display:flex;gap:8px;overflow-x:auto;padding:6px;border:1px solid #303632;background:#191d1b;border-radius:13px;scrollbar-width:thin}
+.attachment-preview[hidden]{display:none}
+.pending-attachment{display:flex;align-items:center;gap:8px;min-width:180px;max-width:260px;padding:7px 8px;border:1px solid #343a36;border-radius:10px;background:#222624}
+.pending-file-icon,.attachment-file-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#30382d;color:var(--green);font-size:12px;font-weight:700}
+.pending-file-copy,.attachment-file-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.pending-file-copy strong,.attachment-file-info strong{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-file-copy small,.attachment-file-info small{font-size:9px;color:#909991}
+.pending-attachment button{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:#303532;color:#c8d0ca;font-size:17px}
+.attachment-image{display:block;max-width:min(360px,100%);margin-top:5px;overflow:hidden;border:1px solid #343a36;border-radius:13px;background:#181b19}
+.attachment-image img{display:block;width:auto;max-width:100%;max-height:340px;object-fit:contain}
+.attachment-file{display:flex;align-items:center;gap:9px;max-width:min(360px,100%);margin-top:5px;padding:9px 11px;border:1px solid #394139;border-radius:12px;background:#252b27;color:var(--text);text-decoration:none}
+.attachment-file-icon{flex-basis:34px;height:34px}
+.attachment-file-info strong{font-size:11px}
+.attachment-file-info small{font-size:10px}
+.attachment-download{color:var(--green);font-size:17px}
+.invite-dialog-content{padding:24px;display:flex;flex-direction:column;gap:10px}
+.invite-dialog-content>label{color:#c7cec9;font-size:12px;font-weight:600}
+.invite-link-row{display:flex;gap:8px;align-items:center}
+.invite-link-row input{min-width:0;flex:1;font-size:12px!important}
+.invite-link-row button{min-height:44px;padding:0 13px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.invite-feedback:empty{display:none}
+@media(max-width:650px){
+  .attachment-preview,.composer{width:calc(100% - 20px)}
+  .attachment-image img{max-height:45dvh}
+  .invite-dialog-content{padding:20px}
+  .invite-link-row{align-items:stretch;flex-direction:column}
+  .invite-link-row button{min-height:44px}
+}
