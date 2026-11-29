@@ -344,3 +344,6 @@ body{font-size:15px}
     right:auto;
   }
 }
+
+/* Notas de voz */
+.voice-button{flex:0 0 35px;width:35px;height:35px;border:0;border-radius:11px;background:transparent;color:#aab5ac;font-size:19px;cursor:pointer;display:grid;place-items:center}.voice-button:hover{background:#303a32;color:#d7f4bd}.voice-button.is-recording{background:#6b2828;color:#fff;animation:voice-pulse 1s infinite alternate}@keyframes voice-pulse{to{background:#a33b3b}}.voice-message{display:flex;align-items:center;gap:9px;min-width:210px;max-width:min(340px,72vw);padding:9px 11px;border:1px solid #3b473e;border-radius:13px;background:#202923}.voice-icon{font-size:20px;color:#c5e8a7}.voice-message audio{width:min(230px,55vw);height:34px}.voice-message small{font-size:9px;color:#9da99f}.voice-pending audio{width:125px;height:30px}@media(max-width:650px){.voice-button{width:32px;flex-basis:32px}.voice-message{min-width:190px;max-width:76vw}.voice-message audio{width:min(190px,48vw)}.voice-pending audio{width:95px}}
