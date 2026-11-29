@@ -20,7 +20,7 @@ Ghetto es una app web instalable para un grupo privado. La interfaz funciona en 
 
    ```sql
    update public.profiles
-   set role = 'admin'
+   set role = 'admin', is_active = true
    where id = (select id from auth.users where email = lower('tu-correo@ejemplo.com'));
    ```
 
