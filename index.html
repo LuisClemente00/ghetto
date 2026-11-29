@@ -57,6 +57,13 @@
       </section>
       <aside class="details" id="details"></aside>
     </main>
+    <dialog class="image-lightbox" id="image-lightbox" aria-label="Imagen ampliada">
+      <div class="image-lightbox-inner">
+        <button class="image-lightbox-close" id="image-lightbox-close" type="button" aria-label="Cerrar imagen">×</button>
+        <img id="image-lightbox-image" alt="" />
+        <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
+      </div>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog class="profile-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title">
       <form id="profile-form" method="dialog">
@@ -96,6 +103,6 @@
         <p class="profile-save-error" id="members-save-error" role="alert"></p>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=13"></script>
+    <script type="module" src="/app.js?v=15"></script>
   </body>
 </html>
