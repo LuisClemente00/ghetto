@@ -45,6 +45,7 @@ export default async request=>{
     const {data:target,error:targetError}=await admin.from("profiles").select("id,role,is_active,display_name").eq("id",targetId).maybeSingle();
     if(targetError||!target)return json({error:"No se encontró ese usuario."},404);
     if(action==="block"||action==="unblock"){
+      if(action==="block"&&target.role==="admin"){const {count}=await admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","admin").eq("is_active",true);if((count||0)<=1)return json({error:"No puedes bloquear al último administrador activo."},409)}
       const active=action==="unblock";
       const {error}=await admin.from("profiles").update({is_active:active}).eq("id",targetId);
       if(error)return json({error:"No se pudo actualizar el estado de la cuenta."},500);
