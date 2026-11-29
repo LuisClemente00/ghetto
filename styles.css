@@ -201,3 +201,8 @@ body{font-size:15px}
 /* Iconos SVG para invitar y cerrar sesión */
 .more-button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .detail-action span svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.member-remove-button{min-height:34px;padding:0 12px;border:1px solid #62403b;border-radius:9px;background:#332522;color:#f0a69b;font:600 11px var(--font);white-space:nowrap;transition:background .15s,border-color .15s}
+.member-remove-button:hover:not(:disabled){background:#482d29;border-color:#875148}
+.member-remove-button:disabled{opacity:.55;cursor:wait}
+.composer-note:empty{display:none}
