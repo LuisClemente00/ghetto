@@ -1,5 +1,5 @@
-const CACHE='ghetto-shell-v31';
-const APP='/app.js?v=31';
+const CACHE='ghetto-shell-v32';
+const APP='/app.js?v=32';
 const FILES=['/','/index.html','/styles.css?v=31',APP,'/manifest.webmanifest','/icon.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
