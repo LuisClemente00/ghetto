@@ -59,6 +59,7 @@
     <dialog class="profile-dialog" id="profile-dialog" aria-labelledby="profile-dialog-title">
       <form id="profile-form" method="dialog">
         <div class="dialog-heading"><div><p class="auth-eyebrow">TU CUENTA</p><h2 id="profile-dialog-title">Editar perfil</h2></div><button class="icon-button" type="button" id="profile-close" aria-label="Cerrar">×</button></div>
+        <label for="profile-avatar-input">Foto de perfil</label><div class="profile-photo-field"><div class="profile-avatar-preview avatar avatar-me" id="profile-avatar-preview" aria-label="Vista previa de la foto">LC</div><div class="profile-photo-pick"><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" /><small>JPG, PNG o WebP. Se ajusta a 512 × 512 px.</small></div></div>
         <label for="profile-display-name">Nombre</label><input id="profile-display-name" maxlength="40" minlength="1" required autocomplete="name" />
         <label for="profile-status-input">Estado</label><input id="profile-status-input" maxlength="60" placeholder="Disponible" />
         <p class="profile-save-error" id="profile-save-error" role="alert"></p>
@@ -82,6 +83,6 @@
         <p class="profile-save-error" id="members-save-error" role="alert"></p>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=5"></script>
+    <script type="module" src="/app.js?v=6"></script>
   </body>
 </html>
