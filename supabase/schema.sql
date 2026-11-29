@@ -3,6 +3,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 40),
   role text not null default 'member' check (role in ('admin', 'member')),
+  is_active boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -45,14 +46,14 @@ grant update (display_name) on public.profiles to authenticated;
 grant select, insert on public.messages to authenticated;
 
 drop policy if exists "members read profiles" on public.profiles;
-create policy "members read profiles" on public.profiles for select to authenticated using (true);
+create policy "active members read profiles" on public.profiles for select to authenticated using (is_active = true);
 drop policy if exists "members update own display name" on public.profiles;
-create policy "members update own display name" on public.profiles for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
+create policy "active members update own display name" on public.profiles for update to authenticated using (id = (select auth.uid()) and is_active = true) with check (id = (select auth.uid()) and is_active = true);
 
 drop policy if exists "members read messages" on public.messages;
-create policy "members read messages" on public.messages for select to authenticated using (true);
+create policy "active members read messages" on public.messages for select to authenticated using (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_active = true));
 drop policy if exists "members send as self" on public.messages;
-create policy "members send as self" on public.messages for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "active members send as self" on public.messages for insert to authenticated with check (user_id = (select auth.uid()) and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_active = true));
 
 -- Invitation rows are unavailable to browser clients; Netlify Functions use the service role.
 revoke all on public.invites from anon, authenticated;
