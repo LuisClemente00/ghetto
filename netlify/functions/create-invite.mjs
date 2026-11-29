@@ -13,8 +13,8 @@ export default async (request) => {
   const { data: auth, error: authError } = await userClient.auth.getUser(token);
   if (authError || !auth.user) return json({ error: "La sesión ha caducado." }, 401);
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: profile } = await admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
-  if (profile?.role !== "admin") return json({ error: "Solo el administrador puede invitar personas." }, 403);
+  const { data: profile } = await admin.from("profiles").select("role,is_active").eq("id", auth.user.id).maybeSingle();
+  if (profile?.role !== "admin" || profile?.is_active !== true) return json({ error: "Solo el administrador puede invitar personas." }, 403);
   const code = `GHETTO-${randomBytes(12).toString("hex").toUpperCase()}`;
   const codeHash = createHash("sha256").update(code).digest("hex");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
