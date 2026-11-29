@@ -24,8 +24,18 @@ create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   content text not null check (char_length(btrim(content)) between 1 and 1200),
+  attachments jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+alter table public.messages add column if not exists attachments jsonb not null default '[]'::jsonb;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'messages_attachments_limit') then
+    alter table public.messages add constraint messages_attachments_limit
+      check (jsonb_typeof(attachments) = 'array' and jsonb_array_length(attachments) <= 5);
+  end if;
+end;
+$$;
 create index if not exists messages_created_at_idx on public.messages(created_at desc);
 
 create or replace function public.handle_new_user()
@@ -220,3 +230,31 @@ create policy "members update own Ghetto avatar" on storage.objects for update t
 drop policy if exists "members delete own Ghetto avatar" on storage.objects;
 create policy "members delete own Ghetto avatar" on storage.objects for delete to authenticated
   using (bucket_id='avatars' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+-- Private chat attachments. Files are limited to 10 MB and only become readable
+-- after a message in a group the user belongs to references that exact path.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('attachments', 'attachments', false, 10485760, array[
+  'image/jpeg','image/png','image/gif','image/webp','application/pdf','text/plain',
+  'application/zip','application/x-zip-compressed','application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'video/mp4','video/webm','audio/mpeg','audio/ogg','audio/wav','audio/webm'
+])
+on conflict (id) do update set public=false, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists "group members read Ghetto attachments" on storage.objects;
+create policy "group members read Ghetto attachments" on storage.objects for select to authenticated
+  using (
+    bucket_id='attachments' and public.is_active_member() and exists (
+      select 1 from public.messages m
+      where m.attachments @> jsonb_build_array(jsonb_build_object('path', storage.objects.name))
+        and (public.is_app_admin() or public.is_group_member(m.group_id))
+    )
+  );
+drop policy if exists "members upload own Ghetto attachments" on storage.objects;
+create policy "members upload own Ghetto attachments" on storage.objects for insert to authenticated
+  with check (bucket_id='attachments' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "members delete own Ghetto attachments" on storage.objects;
+create policy "members delete own Ghetto attachments" on storage.objects for delete to authenticated
+  using (bucket_id='attachments' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
