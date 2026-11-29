@@ -56,7 +56,7 @@ async function handleAuthSession(next){
   document.querySelector('.composer-note').textContent='Mensajes sincronizados con Supabase';document.querySelector('.composer-note').classList.add('connected');
   await loadGroups();
   if(realtimeChannel)await supabase.removeChannel(realtimeChannel);
-  realtimeChannel=supabase.channel('ghetto-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{if(payload.new?.group_id===activeId)loadMessages(activeId)}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('Se perdió la conexión en tiempo real. Reintentando…')});
+  realtimeChannel=supabase.channel('ghetto-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{if(payload.new?.group_id===activeId)loadMessages(activeId)}).on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>{loadGroups(activeId)}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('Se perdió la conexión en tiempo real. Reintentando…')});
   authReady=true;render()
 }
 function paintProfile(){
