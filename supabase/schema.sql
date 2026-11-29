@@ -48,6 +48,8 @@ end;
 $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+-- The trigger runs internally; clients must not call this SECURITY DEFINER function via RPC.
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.invites enable row level security;
@@ -64,7 +66,8 @@ create policy "active members update own display name" on public.profiles for up
 grant select, insert on public.messages to authenticated;
 
 drop policy if exists "members read profiles" on public.profiles;
-create policy "active members read profiles" on public.profiles for select to authenticated using (is_active = true);
+drop policy if exists "active members read profiles" on public.profiles;
+drop policy if exists "members read own or shared group profiles" on public.profiles;
 drop policy if exists "members update own display name" on public.profiles;
 create policy "active members update own display name" on public.profiles for update to authenticated using (id = (select auth.uid()) and is_active = true) with check (id = (select auth.uid()) and is_active = true);
 
@@ -75,7 +78,8 @@ create policy "active members send as self" on public.messages for insert to aut
 
 -- Invitation rows are unavailable to browser clients; Netlify Functions use the service role.
 revoke all on public.invites from anon, authenticated;
-do $$
+grant insert, select, update on public.invites to service_role;
+do $
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages') then
     alter publication supabase_realtime add table public.messages;
@@ -166,6 +170,22 @@ grant select, insert, update, delete on public.group_members to authenticated;
 grant select, insert on public.messages to authenticated;
 grant select on public.profiles to authenticated;
 grant update (display_name, status, avatar_path) on public.profiles to authenticated;
+
+-- Profiles are visible only to the account owner, the global admin, or people
+-- who share at least one group. This avoids exposing the whole member directory.
+create policy "members read own or shared group profiles" on public.profiles for select to authenticated
+  using (
+    is_active = true
+    and (
+      id = (select auth.uid())
+      or public.is_app_admin()
+      or exists (
+        select 1 from public.group_members gm
+        where gm.user_id = profiles.id
+          and public.is_group_member(gm.group_id)
+      )
+    )
+  );
 
 drop policy if exists "active members read groups" on public.groups;
 create policy "active members read their groups" on public.groups for select to authenticated
@@ -286,8 +306,8 @@ create policy "group admins delete Ghetto group images" on storage.objects for d
     and public.can_manage_group(((storage.foldername(name))[1])::uuid)
   );
 
--- Create invitations with the signed-in admin's JWT; no service-role key is
--- needed by the invite endpoint. The database enforces role and expiry bounds.
+-- Legacy invite RPC retained for schema compatibility but disabled for API roles.
+-- Netlify verifies the admin JWT, then inserts through its server-only service role.
 create or replace function public.create_ghetto_invite(_code_hash text, _expires_at timestamptz)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -309,5 +329,4 @@ begin
   values (_code_hash, actor_id, _expires_at);
 end;
 $$;
-revoke all on function public.create_ghetto_invite(text, timestamptz) from public, anon;
-grant execute on function public.create_ghetto_invite(text, timestamptz) to authenticated;
+revoke all on function public.create_ghetto_invite(text, timestamptz) from public, anon, authenticated;
