@@ -228,7 +228,7 @@ async function refreshMembersList(groupId){
       ?await supabase.from('group_members').upsert({group_id:groupId,user_id:userId,role:'member'},{onConflict:'group_id,user_id'})
       :await supabase.from('group_members').delete().eq('group_id',groupId).eq('user_id',userId);
     if(result.error){input.checked=!input.checked;$('members-save-error').textContent='No se pudo actualizar el miembro. Comprueba los permisos.';console.error('Error al actualizar miembro:',result.error)}
-    else{await loadGroups(activeId);await refreshMembersList(groupId)}
+    else{await loadGroups(activeId);await refreshMembersList(groupId);if(input.checked)sendPushForGroupAdded(groupId,userId)}
     input.disabled=false
   }));
   list.querySelectorAll('[data-member-remove]').forEach(button=>button.addEventListener('click',async()=>{
@@ -371,6 +371,7 @@ async function enablePush(){
   if(error)throw error;toast('Notificaciones push activadas en este dispositivo.');button.textContent='Avisos activados'
  }catch(error){toast(error.message||'No se pudieron activar las notificaciones.');console.error(error)}finally{button.disabled=false}
 }
+async function sendPushForGroupAdded(groupId,targetUserId){try{const {data}=await supabase.auth.getSession();await fetch('/.netlify/functions/push-notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+data.session.access_token},body:JSON.stringify({type:'group_added',groupId,targetUserId})})}catch(error){console.warn(error)}}
 async function sendPushForMessage(groupId,messageId){
  try{const {data}=await supabase.auth.getSession();await fetch('/.netlify/functions/push-notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+data.session.access_token},body:JSON.stringify({groupId,messageId})})}catch(error){console.warn(error)}
 }
