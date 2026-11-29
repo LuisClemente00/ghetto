@@ -19,12 +19,13 @@
         <p class="auth-description" id="auth-description">Entra a Ghetto para seguir la conversación.</p>
         <form id="auth-form">
           <label id="display-name-wrap" hidden>Cómo te llamas<input id="display-name" autocomplete="name" maxlength="40" placeholder="Tu nombre" /></label>
-          <label>Correo electrónico<input id="auth-email" type="email" autocomplete="email" required placeholder="tu@correo.com" /></label>
+          <label id="auth-email-wrap">Correo electrónico<input id="auth-email" type="email" autocomplete="email" required placeholder="tu@correo.com" /></label>
           <label>Contraseña<input id="auth-password" type="password" autocomplete="current-password" required minlength="8" placeholder="Mínimo 8 caracteres" /></label>
           <label id="invite-code-wrap" hidden>Código de invitación<input id="invite-code" autocomplete="off" placeholder="GHETTO-XXXXXX" /></label>
           <button id="auth-submit" class="auth-submit">Entrar</button>
           <p class="auth-error" id="auth-error" role="alert"></p>
         </form>
+        <button id="auth-forgot" class="auth-mode" hidden>¿Olvidaste tu contraseña?</button>
         <button id="auth-mode" class="auth-mode">¿Tienes invitación? Crear cuenta</button>
         <p class="auth-footnote" id="auth-footnote">El registro está limitado a invitaciones del administrador.</p>
       </div>
