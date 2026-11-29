@@ -582,3 +582,28 @@ $$;
 revoke all on function public.ghetto_validate_reply_group() from public,anon,authenticated;
 drop trigger if exists ghetto_validate_reply_group on public.messages;
 create trigger ghetto_validate_reply_group before insert or update of group_id,reply_to_id on public.messages for each row execute function public.ghetto_validate_reply_group();
+
+
+-- Avoid FK failures when group/user deletion cascades fire activity triggers.
+create or replace function public.ghetto_log_group_activity()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare action_name text; target uuid; gid uuid; actor uuid; details jsonb;
+begin
+  actor := (select auth.uid());
+  if tg_table_name='groups' then
+    if tg_op='DELETE' then action_name:='group_deleted';gid:=null;details:=jsonb_build_object('name',old.name,'group_id',old.id);
+    else gid:=new.id;action_name:=case when tg_op='INSERT' then 'group_created' else 'group_updated' end;details:=jsonb_build_object('name',new.name);end if;
+    insert into public.activity_logs(actor_id,group_id,action,details) values(actor,gid,action_name,details);
+  else
+    if tg_op='DELETE' and actor is null then return old;end if;
+    gid:=case when tg_op='DELETE' then old.group_id else new.group_id end;
+    target:=case when tg_op='DELETE' then old.user_id else new.user_id end;
+    if not exists(select 1 from public.groups g where g.id=gid) then gid:=null;end if;
+    if not exists(select 1 from public.profiles p where p.id=target) then target:=null;end if;
+    action_name:=case when tg_op='INSERT' then 'member_added' else 'member_removed' end;
+    details:=jsonb_build_object('group_id',case when tg_op='DELETE' then old.group_id else new.group_id end);
+    insert into public.activity_logs(actor_id,target_user_id,group_id,action,details) values(actor,target,gid,action_name,details);
+  end if;
+  if tg_op='DELETE' then return old;else return new;end if;
+end;
+$$;
