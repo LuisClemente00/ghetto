@@ -45,6 +45,8 @@
       <section class="conversation" aria-label="Chat">
         <header class="conversation-header" id="conversation-header"></header>
         <div class="message-area" id="message-area"><div class="messages" id="messages"></div></div>
+        <input class="sr-only" id="attachment-input" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,audio/mpeg,audio/ogg,audio/wav,audio/webm" />
+        <div class="attachment-preview" id="attachment-preview" hidden></div>
         <form class="composer" id="composer">
           <button type="button" class="icon-button attach-button" aria-label="Adjuntar archivo" title="Adjuntar archivo"><svg viewBox="0 0 24 24"><path d="m20 11.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button>
           <label class="sr-only" for="message-input">Escribe un mensaje</label><input id="message-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="1200" />
@@ -66,6 +68,16 @@
         <div class="dialog-actions"><button class="dialog-cancel" type="button" id="profile-cancel">Cancelar</button><button class="auth-submit" id="profile-save" value="save">Guardar cambios</button></div>
       </form>
     </dialog>
+    <dialog class="profile-dialog invite-dialog" id="invite-dialog" aria-labelledby="invite-dialog-title">
+      <div class="invite-dialog-content">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">ACCESO PRIVADO</p><h2 id="invite-dialog-title">Invita a alguien</h2></div><button class="icon-button" type="button" id="invite-close" aria-label="Cerrar">×</button></div>
+        <p class="members-hint">Comparte este enlace con una persona. Sirve para crear una cuenta y caduca en 7 días.</p>
+        <label for="invite-url">Enlace de invitación</label>
+        <div class="invite-link-row"><input id="invite-url" readonly /><button type="button" class="dialog-cancel" id="invite-copy">Copiar</button></div>
+        <p class="profile-save-error invite-feedback" id="invite-feedback" role="status"></p>
+        <div class="dialog-actions"><button class="dialog-cancel" type="button" id="invite-done">Cerrar</button><button class="auth-submit" type="button" id="invite-share">Compartir…</button></div>
+      </div>
+    </dialog>
     <dialog class="profile-dialog group-dialog" id="group-dialog" aria-labelledby="group-dialog-title">
       <form id="group-form" method="dialog">
         <div class="dialog-heading"><div><p class="auth-eyebrow">TU GRUPO</p><h2 id="group-dialog-title">Crear grupo</h2></div><button class="icon-button" type="button" id="group-close" aria-label="Cerrar">×</button></div>
@@ -83,6 +95,6 @@
         <p class="profile-save-error" id="members-save-error" role="alert"></p>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=6"></script>
+    <script type="module" src="/app.js?v=7"></script>
   </body>
 </html>
