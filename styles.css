@@ -509,3 +509,14 @@ body{font-size:15px}
     object-fit:contain !important;
   }
 }
+
+
+/* Acciones del mensaje en una sola fila: responder, fijar y reaccionar. */
+.message-tools{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
+.message-tools .message-pin{margin-left:0}
+.message-tools .reaction-picker{flex:0 0 29px;margin-left:0}
+.message-tools .reaction-picker summary{width:29px;height:29px}
+@media(max-width:380px){
+  .message-tools{gap:4px}
+  .message-tools button{padding-left:7px;padding-right:7px;font-size:11px}
+}
