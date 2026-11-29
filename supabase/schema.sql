@@ -546,3 +546,24 @@ language sql security definer set search_path='' as $$
 $$;
 revoke all on function public.ghetto_user_storage_objects(uuid) from public,anon,authenticated;
 grant execute on function public.ghetto_user_storage_objects(uuid) to service_role;
+
+
+-- Keep reactions and group-linked notifications scoped to current group membership.
+drop policy if exists "members remove own reactions" on public.message_reactions;
+create policy "members remove own reactions" on public.message_reactions for delete to authenticated using (
+  user_id=(select auth.uid()) and public.is_active_member()
+  and exists(select 1 from public.messages m where m.id=message_id and (public.is_app_admin() or public.is_group_member(m.group_id)))
+);
+drop policy if exists "users read own notifications" on public.notifications;
+create policy "users read own notifications" on public.notifications for select to authenticated using (
+  user_id=(select auth.uid()) and public.is_active_member()
+  and (group_id is null or public.is_app_admin() or public.is_group_member(group_id))
+);
+drop policy if exists "users mark own notifications read" on public.notifications;
+create policy "users mark own notifications read" on public.notifications for update to authenticated using (
+  user_id=(select auth.uid()) and public.is_active_member()
+  and (group_id is null or public.is_app_admin() or public.is_group_member(group_id))
+) with check (
+  user_id=(select auth.uid()) and public.is_active_member()
+  and (group_id is null or public.is_app_admin() or public.is_group_member(group_id))
+);
