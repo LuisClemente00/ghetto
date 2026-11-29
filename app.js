@@ -119,7 +119,7 @@ async function saveProfile(e){
   finally{button.disabled=false}
 }
 function initials(name){return String(name||'G').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}
-async async function loadMessages(groupId=activeId){
+async function loadMessages(groupId=activeId){
  if(!supabase||!session||!groupId)return;const target=chats.find(c=>c.id===groupId);if(!target)return;
  const {data,error}=await supabase.from('messages').select('id,user_id,content,attachments,created_at,reply_to_id,edited_at,profiles(display_name,avatar_path)').eq('group_id',groupId).order('created_at',{ascending:false}).limit(150);
  if(error){toast('No se pudieron cargar los mensajes');console.error(error);return}
@@ -135,7 +135,7 @@ async async function loadMessages(groupId=activeId){
  if(pinned)target.pinnedMessage={id:pinned.id,content:pinned.content};else if(target.pinnedMessageId){const {data:p}=await supabase.from('messages').select('id,content').eq('id',target.pinnedMessageId).maybeSingle();target.pinnedMessage=p||null}else target.pinnedMessage=null;
  if(groupId===activeId)render()
 }
-function loadGroups(preferredId=activeId){
+async function loadGroups(preferredId=activeId){
   if(!supabase||!session)return;
   const {data:membershipRows,error:membershipError}=await supabase.from('group_members').select('group_id,role').eq('user_id',session.user.id);
   if(membershipError){toast('No se pudieron cargar tus grupos');console.error('Error al cargar membresías:',membershipError);return}
