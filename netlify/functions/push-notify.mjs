@@ -28,7 +28,7 @@ export default async request=>{
   if(!profile?.is_active||!group)return json({error:"No autorizado."},403);
   let recipientIds=[];
   if(type==="message"){
-    if(!message||message.user_id!==user.id||!membership)return json({error:"No autorizado."},403);
+    if(!message||message.user_id!==user.id||(!membership&&profile.role!=="admin"))return json({error:"No autorizado."},403);
     recipientIds=(members||[]).map(m=>m.user_id).filter(id=>id!==user.id);
   }else{
     const canManage=profile.role==="admin"||group.created_by===user.id||["owner","admin"].includes(membership?.role);
@@ -36,10 +36,12 @@ export default async request=>{
     recipientIds=[targetUserId];
   }
   if(!recipientIds.length)return json({ok:true,sent:0});
-  const [{data:subscriptions},{data:settings}]=await Promise.all([
-    admin.from("push_subscriptions").select("user_id,endpoint,subscription").in("user_id",recipientIds),
+  const [{data:activeProfiles},{data:settings}]=await Promise.all([
+    admin.from("profiles").select("id").in("id",recipientIds).eq("is_active",true),
     admin.from("group_user_settings").select("user_id,is_muted,quiet_hours_enabled,quiet_hours_start,quiet_hours_end").eq("group_id",groupId).in("user_id",recipientIds)
   ]);
+  const activeIds=(activeProfiles||[]).map(p=>p.id);
+  const {data:subscriptions}=activeIds.length?await admin.from("push_subscriptions").select("user_id,endpoint,subscription").in("user_id",activeIds):{data:[]};
   const settingByUser=new Map((settings||[]).map(s=>[s.user_id,s]));
   const recipients=(subscriptions||[]).filter(s=>{const pref=settingByUser.get(s.user_id);return !pref?.is_muted&&!(pref?.quiet_hours_enabled&&inQuietHours(pref.quiet_hours_start,pref.quiet_hours_end))});
   if(!recipients.length)return json({ok:true,sent:0});
