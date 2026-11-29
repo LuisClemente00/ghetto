@@ -53,7 +53,7 @@ async function handleAuthSession(next){
   if(error){console.error('No se pudo validar el perfil, se conserva la sesión:',error);$('auth-gate').hidden=false;$('auth-error').textContent='No se pudo comprobar tu cuenta. Tu sesión sigue guardada; revisa la conexión y vuelve a cargar.';return}
   if(!data||!data.is_active){$('auth-gate').hidden=false;$('auth-error').textContent='Esta cuenta no está activa. Contacta con el administrador.';await supabase.auth.signOut();return}
   profile={...data,avatar_url:await signedAvatar(data.avatar_path)};paintProfile();$('auth-gate').hidden=true;
-  document.querySelector('.composer-note').textContent='Mensajes sincronizados con Supabase';document.querySelector('.composer-note').classList.add('connected');
+  document.querySelector('.composer-note').textContent='';document.querySelector('.composer-note').classList.remove('connected');
   await loadGroups();
   if(realtimeChannel)await supabase.removeChannel(realtimeChannel);
   realtimeChannel=supabase.channel('ghetto-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{if(payload.new?.group_id===activeId)loadMessages(activeId)}).on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>{loadGroups(activeId)}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('Se perdió la conexión en tiempo real. Reintentando…')});
@@ -183,7 +183,9 @@ async function refreshMembersList(groupId){
   const memberMap=new Map((membershipResult.data||[]).map(m=>[m.user_id,m.role]));
   list.innerHTML=(await Promise.all((profileResult.data||[]).map(async p=>{
     const groupRole=memberMap.get(p.id),isOwner=groupRole==='owner',checked=Boolean(groupRole);
-    const control=isOwner?'<span class="member-owner">Propietario</span>':checked
+    const control=checked&&isAppAdmin()
+      ?`<button type="button" class="member-remove-button" data-member-remove data-user-id="${esc(p.id)}" aria-label="Quitar a ${esc(p.display_name)} del grupo">Quitar</button>`
+      :isOwner?'<span class="member-owner">Propietario</span>':checked
       ?`<select class="member-role-select" data-member-role data-user-id="${esc(p.id)}" aria-label="Rol de ${esc(p.display_name)}"><option value="member" ${groupRole==='member'?'selected':''}>Miembro</option><option value="admin" ${groupRole==='admin'?'selected':''}>Admin del grupo</option></select><input type="checkbox" data-member-toggle data-user-id="${esc(p.id)}" checked aria-label="Quitar a ${esc(p.display_name)}">`
       :`<span></span><input type="checkbox" data-member-toggle data-user-id="${esc(p.id)}" aria-label="Añadir a ${esc(p.display_name)}">`;
     return`<div class="member-option"><div class="avatar avatar-group">${avatarContent(initials(p.display_name),await signedAvatar(p.avatar_path))}</div><div class="member-option-copy"><strong>${esc(p.display_name)}</strong><small>${p.role==='admin'?'Admin de Ghetto':groupRole==='admin'?'Admin del grupo':groupRole==='owner'?'Propietario':checked?'Miembro':'Sin acceso al grupo'}</small></div><div class="member-option-controls">${control}</div></div>`
@@ -197,6 +199,13 @@ async function refreshMembersList(groupId){
     if(result.error){input.checked=!input.checked;$('members-save-error').textContent='No se pudo actualizar el miembro. Comprueba los permisos.';console.error('Error al actualizar miembro:',result.error)}
     else{await loadGroups(activeId);await refreshMembersList(groupId)}
     input.disabled=false
+  }));
+  list.querySelectorAll('[data-member-remove]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!isAppAdmin())return;
+    button.disabled=true;$('members-save-error').textContent='';
+    const {error}=await supabase.from('group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.userId);
+    if(error){$('members-save-error').textContent='No se pudo quitar a esta persona del grupo.';console.error('Error al quitar miembro:',error);button.disabled=false}
+    else{await loadGroups(activeId);await refreshMembersList(groupId);toast('Persona eliminada del grupo')}
   }));
   list.querySelectorAll('[data-member-role]').forEach(select=>select.addEventListener('change',async()=>{
     select.disabled=true;
