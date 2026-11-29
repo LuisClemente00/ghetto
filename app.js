@@ -170,6 +170,9 @@ async function saveGroup(e){
 async function openMembersDialog(){
   const c=active();if(!canManageGroup(c)){toast('Solo los administradores pueden gestionar miembros');return}
   $('members-dialog-title').textContent='Miembros · '+c.name;
+  $('members-dialog').querySelector('.members-hint').textContent=isAppAdmin()
+    ?'Añade personas al grupo o pulsa «Quitar» para retirarlas. Su cuenta y los mensajes anteriores no se borran.'
+    :'Activa o desactiva personas para añadirlas o quitarlas de este grupo.';
   $('members-save-error').textContent='';$('members-dialog').showModal();
   await refreshMembersList(c.id)
 }
@@ -202,6 +205,7 @@ async function refreshMembersList(groupId){
   }));
   list.querySelectorAll('[data-member-remove]').forEach(button=>button.addEventListener('click',async()=>{
     if(!isAppAdmin())return;
+    if(!window.confirm('¿Quitar a esta persona de este grupo? Su cuenta y sus mensajes anteriores no se eliminarán.'))return;
     button.disabled=true;$('members-save-error').textContent='';
     const {error}=await supabase.from('group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.userId);
     if(error){$('members-save-error').textContent='No se pudo quitar a esta persona del grupo.';console.error('Error al quitar miembro:',error);button.disabled=false}
