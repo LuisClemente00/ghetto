@@ -285,3 +285,29 @@ create policy "group admins delete Ghetto group images" on storage.objects for d
     and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
     and public.can_manage_group(((storage.foldername(name))[1])::uuid)
   );
+
+-- Create invitations with the signed-in admin's JWT; no service-role key is
+-- needed by the invite endpoint. The database enforces role and expiry bounds.
+create or replace function public.create_ghetto_invite(_code_hash text, _expires_at timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor_id uuid := (select auth.uid());
+begin
+  if actor_id is null then
+    raise exception using errcode = '42501', message = 'not_authenticated';
+  end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = actor_id and p.role = 'admin' and p.is_active = true
+  ) then
+    raise exception using errcode = '42501', message = 'not_admin';
+  end if;
+  if _code_hash !~ '^[0-9a-f]{64}$' or _expires_at <= now() or _expires_at > now() + interval '7 days 1 minute' then
+    raise exception using errcode = '22023', message = 'invalid_invite';
+  end if;
+  insert into public.invites (code_hash, created_by, expires_at)
+  values (_code_hash, actor_id, _expires_at);
+end;
+$$;
+revoke all on function public.create_ghetto_invite(text, timestamptz) from public, anon;
+grant execute on function public.create_ghetto_invite(text, timestamptz) to authenticated;
