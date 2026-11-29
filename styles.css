@@ -353,7 +353,7 @@ body{font-size:15px}
 
 /* Elevar ligeramente la barra de escritura en móvil para que se vea completo el borde inferior. */
 @media(max-width:650px){
-  .composer{top:-5px}
+  .composer{top:-11px}
 }
 
 
