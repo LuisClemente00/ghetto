@@ -31,5 +31,14 @@ export default async (request) => {
     await admin.auth.admin.deleteUser(created.user.id);
     return json({ error: "No se pudo activar la cuenta. Vuelve a probar con el mismo código." }, 500);
   }
+  const { data: defaultGroup } = await admin.from("groups").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
+  if (defaultGroup) {
+    const { error: membershipError } = await admin.from("group_members").upsert({ group_id: defaultGroup.id, user_id: created.user.id, role: "member" }, { onConflict: "group_id,user_id" });
+    if (membershipError) {
+      await admin.from("invites").update({ redeemed_at: null, redeemed_by: null }).eq("id", invite.id).eq("redeemed_by", created.user.id);
+      await admin.auth.admin.deleteUser(created.user.id);
+      return json({ error: "No se pudo añadir la cuenta al grupo principal. Vuelve a pedir una invitación." }, 500);
+    }
+  }
   return json({ ok: true });
 };
