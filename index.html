@@ -50,7 +50,7 @@
         <div class="reply-preview" id="reply-preview" hidden></div><div class="attachment-preview" id="attachment-preview" hidden></div>
         <form class="composer" id="composer">
           <button type="button" class="icon-button attach-button" aria-label="Adjuntar archivo" title="Adjuntar archivo"><svg viewBox="0 0 24 24"><path d="m20 11.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button>
-          <label class="sr-only" for="message-input">Escribe un mensaje</label><input id="message-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="1200" />
+          <label class="sr-only" for="message-input">Escribe un mensaje</label><input id="message-input" placeholder="Escribe un mensaje… Usa @nombre para mencionar" autocomplete="off" maxlength="1200" />
           <button class="send-button" aria-label="Enviar mensaje" title="Enviar"><svg viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.7-7.1L3 10.2 21 3Z"/><path d="M10.1 13.9 21 3"/></svg></button>
         </form>
         <div class="composer-note">Inicia sesión para ver y enviar mensajes</div>
@@ -122,7 +122,7 @@
       <form id="group-prefs-form">
         <div class="dialog-heading"><div><p class="auth-eyebrow">PREFERENCIAS</p><h2 id="group-prefs-title">Avisos del grupo</h2></div><button class="icon-button" type="button" data-close-dialog="group-prefs-dialog" aria-label="Cerrar">×</button></div>
         <label class="setting-row"><span><strong>Silenciar este grupo</strong><small>No recibirás avisos push de sus mensajes.</small></span><input id="group-muted" type="checkbox" /></label>
-        <label class="setting-row"><span><strong>Horario de silencio</strong><small>Evita avisos push durante estas horas.</small></span><input id="quiet-enabled" type="checkbox" /></label>
+        <label class="setting-row"><span><strong>Horario de silencio</strong><small>Evita avisos push durante estas horas (hora peninsular española).</small></span><input id="quiet-enabled" type="checkbox" /></label>
         <div class="quiet-time-row"><label>Desde<input id="quiet-start" type="time" value="23:00" /></label><label>Hasta<input id="quiet-end" type="time" value="08:00" /></label></div>
         <p class="profile-save-error" id="group-prefs-error" role="alert"></p>
         <div class="dialog-actions"><button type="button" class="dialog-cancel" data-close-dialog="group-prefs-dialog">Cancelar</button><button class="auth-submit" id="group-prefs-save">Guardar</button></div>
