@@ -46,10 +46,16 @@ export default async request=>{
   const recipients=(subscriptions||[]).filter(s=>{const pref=settingByUser.get(s.user_id);return !pref?.is_muted&&!(pref?.quiet_hours_enabled&&inQuietHours(pref.quiet_hours_start,pref.quiet_hours_end))});
   if(!recipients.length)return json({ok:true,sent:0});
   webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
-  const title=type==="group_added"?"Te han añadido a un grupo":group.name||"Ghetto";
+  const {data:messageNotifications}=type==="message"?await admin.from("notifications").select("user_id,type").eq("message_id",messageId):{data:[]};
+  const notificationTypeByUser=new Map((messageNotifications||[]).map(row=>[row.user_id,row.type]));
   const text=type==="group_added"?"Ahora formas parte de "+(group.name||"un grupo de Ghetto"):(message.content||"Ha compartido un archivo").slice(0,140);
-  const payload=JSON.stringify({title,body:text,url:"/?group="+encodeURIComponent(groupId),tag:"ghetto-"+groupId});
   let sent=0,removed=0;
-  await Promise.all(recipients.map(async row=>{try{await webpush.sendNotification(row.subscription,payload,{TTL:3600});sent++}catch(error){if(error.statusCode===404||error.statusCode===410){await admin.from("push_subscriptions").delete().eq("endpoint",row.endpoint);removed++}else console.error("[push] delivery failed",error.statusCode||error.message)}}));
+  await Promise.all(recipients.map(async row=>{
+    const mention=notificationTypeByUser.get(row.user_id)==="mention";
+    const title=type==="group_added"?"Te han añadido a un grupo":mention?"Te han mencionado en "+(group.name||"Ghetto"):(group.name||"Ghetto");
+    const payload=JSON.stringify({title,body:text,url:"/?group="+encodeURIComponent(groupId),tag:"ghetto-"+groupId});
+    try{await webpush.sendNotification(row.subscription,payload,{TTL:3600});sent++}
+    catch(error){if(error.statusCode===404||error.statusCode===410){await admin.from("push_subscriptions").delete().eq("endpoint",row.endpoint);removed++}else console.error("[push] delivery failed",error.statusCode||error.message)}
+  }));
   return json({ok:true,sent,removed});
 };
