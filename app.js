@@ -45,6 +45,89 @@ function renderMessages(){
  area.querySelectorAll('[data-react]').forEach(b=>b.addEventListener('click',()=>{b.closest('.reaction-picker')?.removeAttribute('open');toggleReaction(b.dataset.messageId,b.dataset.emoji)}));
  area.querySelectorAll('[data-pin]').forEach(b=>b.addEventListener('click',()=>pinMessage(b.dataset.messageId)))
 }
+
+async function signedStoryMedia(path){
+ if(!path||!supabase)return'';
+ const cached=storyMediaUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;
+ const {data,error}=await supabase.storage.from('story-media').createSignedUrl(path,3600);
+ if(error){console.warn('No se pudo abrir un estado:',error);return''}
+ storyMediaUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl
+}
+async function loadStories(){
+ if(!supabase||!session){stories=[];renderStoriesRail();return}
+ const {data,error}=await supabase.from('stories').select('id,user_id,text_content,media_path,media_type,audience_group_ids,created_at,expires_at,profiles!stories_user_id_fkey(display_name,avatar_path)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true}).limit(250);
+ if(error){console.warn('No se pudieron cargar los estados:',error);return}
+ const rows=data||[],ids=rows.map(s=>s.id);
+ const {data:viewRows}=ids.length?await supabase.from('story_views').select('story_id,viewer_id').in('story_id',ids).eq('viewer_id',session.user.id):{data:[]};
+ const viewed=new Set((viewRows||[]).map(v=>v.story_id));
+ stories=await Promise.all(rows.map(async s=>({...s,author:s.profiles?.display_name||'Miembro',avatarUrl:await signedAvatar(s.profiles?.avatar_path),mediaUrl:s.media_path?await signedStoryMedia(s.media_path):'',viewed:viewed.has(s.id),mine:s.user_id===session.user.id})));
+ renderStoriesRail()
+}
+function renderStoriesRail(){
+ const rail=$('stories-rail');if(!rail)return;
+ if(!session){rail.innerHTML='';rail.hidden=true;return}
+ rail.hidden=false;
+ const authors=new Map();stories.forEach(s=>{if(!authors.has(s.user_id))authors.set(s.user_id,[]);authors.get(s.user_id).push(s)});
+ const own=authors.get(session.user.id)||[];
+ const other=[...authors.entries()].filter(([id])=>id!==session.user.id).map(([id,list])=>({id,list,last:list[list.length-1],unseen:list.some(s=>!s.viewed)})).sort((a,b)=>new Date(b.last.created_at)-new Date(a.last.created_at));
+ rail.innerHTML='<button class="story-person story-own" type="button" id="story-create"><span class="story-avatar-wrap">'+(profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="">':'<span>'+esc(initials(profile?.display_name||'Tú'))+'</span>')+'<i>+</i></span><strong>Mi estado</strong><small>'+(own.length?'Tu estado':'Añadir estado')+'</small></button>'+other.map(person=>'<button class="story-person" type="button" data-story-user="'+esc(person.id)+'"><span class="story-avatar-wrap '+(person.unseen?'unseen':'seen')+'">'+(person.last.avatarUrl?'<img src="'+esc(person.last.avatarUrl)+'" alt="">':'<span>'+esc(initials(person.last.author))+'</span>')+'</span><strong>'+esc(person.last.author)+'</strong><small>'+(person.unseen?'Nuevo estado':'Visto')+'</small></button>').join('');
+ $('story-create').addEventListener('click',openStoryCreate);
+ rail.querySelectorAll('[data-story-user]').forEach(button=>button.addEventListener('click',()=>openStoryViewer(button.dataset.storyUser)))
+}
+function openStoryCreate(){
+ if(!chats.length){toast('Necesitas pertenecer al menos a un grupo para publicar un estado.');return}
+ $('story-text').value='';$('story-media').value='';$('story-media-name').textContent='Opcional · Foto o vídeo (máx. 50 MB)';
+ $('story-audience').innerHTML=chats.map(c=>'<label class="story-audience-option"><input type="checkbox" value="'+esc(c.id)+'" checked><span>'+esc(c.name)+'</span></label>').join('');
+ $('story-error').textContent='';$('story-submit').disabled=false;$('story-create-dialog').showModal()
+}
+async function publishStory(event){
+ event.preventDefault();if(!supabase||!session)return;
+ const text=$('story-text').value.trim(),file=$('story-media').files?.[0],audience=[...$('story-audience').querySelectorAll('input:checked')].map(input=>input.value);
+ if(!text&&!file){$('story-error').textContent='Escribe algo o selecciona una foto o un vídeo.';return}
+ if(!audience.length){$('story-error').textContent='Selecciona al menos un grupo.';return}
+ if(text.length>500){$('story-error').textContent='El texto no puede superar los 500 caracteres.';return}
+ if(file&&(!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'].includes(file.type)||file.size>50*1024*1024)){$('story-error').textContent='Formato no compatible o archivo superior a 50 MB.';return}
+ const button=$('story-submit');button.disabled=true;$('story-error').textContent='';
+ const id=crypto.randomUUID();let path=null;
+ try{
+  if(file){const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[file.type];path=session.user.id+'/'+id+'.'+ext;const {error:uploadError}=await supabase.storage.from('story-media').upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError}
+  const {error}=await supabase.from('stories').insert({id,user_id:session.user.id,text_content:text,media_path:path,media_type:file?.type||null,audience_group_ids:audience});
+  if(error)throw error;
+  $('story-create-dialog').close();await loadStories();toast('Estado publicado. Estará disponible durante 24 horas.')
+ }catch(error){console.error('No se pudo publicar el estado:',error);if(path)await supabase.storage.from('story-media').remove([path]);$('story-error').textContent=error.message||'No se pudo publicar el estado.'}
+ finally{button.disabled=false}
+}
+async function openStoryViewer(userId){
+ storyViewerItems=stories.filter(s=>s.user_id===userId);storyViewerIndex=0;if(!storyViewerItems.length)return;
+ $('story-viewer-dialog').showModal();await showStoryAt(0)
+}
+async function showStoryAt(index){
+ if(index<0||index>=storyViewerItems.length){$('story-viewer-dialog').close();return}
+ storyViewerIndex=index;const story=storyViewerItems[index];
+ $('story-viewer-author').textContent=story.mine?'Tu estado':story.author;
+ $('story-viewer-time').textContent=new Date(story.created_at).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+ $('story-viewer-content').innerHTML=(story.mediaUrl?(story.media_type.startsWith('video/')?'<video src="'+esc(story.mediaUrl)+'" controls autoplay playsinline></video>':'<img src="'+esc(story.mediaUrl)+'" alt="Estado de '+esc(story.author)+'">'):'')+(story.text_content?'<p>'+esc(story.text_content).replace(/\n/g,'<br>')+'</p>':'');
+ $('story-viewer-delete').hidden=!story.mine;$('story-viewer-views').hidden=!story.mine;$('story-viewer-viewers').innerHTML='';
+ $('story-viewer-prev').disabled=index===0;$('story-viewer-next').disabled=index===storyViewerItems.length-1;
+ if(!story.mine){const {error}=await supabase.from('story_views').insert({story_id:story.id,viewer_id:session.user.id});if(error&&error.code!=='23505')console.warn('No se pudo registrar la visualización:',error);story.viewed=true;renderStoriesRail()}
+ else await loadStoryViewers(story.id)
+}
+async function loadStoryViewers(storyId){
+ const {data,error}=await supabase.from('story_views').select('viewer_id,viewed_at,profiles!story_views_viewer_id_fkey(display_name,avatar_path)').eq('story_id',storyId).order('viewed_at',{ascending:false});
+ if(error){console.warn('No se pudieron cargar las visualizaciones:',error);return}
+ $('story-viewer-views').textContent=(data||[]).length+' visualizaciones';
+ $('story-viewer-viewers').innerHTML=(data||[]).map(v=>'<div class="story-viewer-person"><span>'+esc(initials(v.profiles?.display_name||'M'))+'</span><strong>'+esc(v.profiles?.display_name||'Miembro')+'</strong><small>'+new Date(v.viewed_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'</small></div>').join('')||'<small>Aún nadie ha visto este estado.</small>'
+}
+async function deleteCurrentStory(){
+ const story=storyViewerItems[storyViewerIndex];if(!story?.mine)return;
+ if(!confirm('¿Eliminar este estado?'))return;
+ const {error}=await supabase.from('stories').delete().eq('id',story.id);if(error){toast('No se pudo eliminar el estado.');return}
+ if(story.media_path)await supabase.storage.from('story-media').remove([story.media_path]);
+ stories=stories.filter(s=>s.id!==story.id);storyViewerItems=storyViewerItems.filter(s=>s.id!==story.id);
+ if(!storyViewerItems.length){$('story-viewer-dialog').close()}else{storyViewerIndex=Math.min(storyViewerIndex,storyViewerItems.length-1);await showStoryAt(storyViewerIndex)}
+ renderStoriesRail();toast('Estado eliminado.')
+}
+
 function render(){renderStoriesRail();renderList();renderHeader();renderDetails();renderMessages()}
 function selectChat(id){activeId=id;const c=active();c.unread=0;render();app.classList.add('chat-open');if(supabase&&session){loadMessages(id);markGroupRead(id);setupTypingChannel(id)}}
 function esc(s=''){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
