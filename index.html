@@ -7,7 +7,7 @@
     <meta name="description" content="Ghetto — tu grupo, en un mismo sitio." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=30" />
+    <link rel="stylesheet" href="/styles.css?v=31" />
     <title>Ghetto — conversaciones</title>
   </head>
   <body>
@@ -37,7 +37,7 @@
           <a class="brand" href="#" aria-label="Ghetto, inicio"><span class="brand-mark">g</span><span>ghetto<span class="brand-dot">.</span></span></a>
           <button class="icon-button" id="notifications-button" aria-label="Notificaciones" title="Notificaciones"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notification-count" hidden></span></button><button class="icon-button" id="admin-button" aria-label="Administración" title="Administración" hidden><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg></button><button class="icon-button" id="new-chat" aria-label="Crear grupo" title="Crear grupo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </header>
-        <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div>
+        <div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Buscar conversaciones" autocomplete="off" /></div><div class="stories-rail" id="stories-rail" hidden></div>
         <div class="section-label"><span>TUS GRUPOS</span><button id="filter-button" class="filter-button" aria-label="Mostrar todos los grupos">Todos <span>⌄</span></button></div>
         <nav id="chat-list" class="chat-list"></nav>
         <footer class="profile-card"><div class="avatar avatar-me" id="profile-avatar">LC<span class="presence"></span></div><div class="profile-copy"><strong id="profile-name">Invitado</strong><span id="profile-status">Sin iniciar sesión</span><span class="profile-role" id="profile-role"></span></div><button class="icon-button profile-edit-button" id="profile-edit" aria-label="Editar perfil" title="Editar perfil">✎</button><button class="icon-button more-button" id="profile-logout" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></button></footer>
@@ -135,6 +135,25 @@
         <div id="admin-panel-users" class="admin-panel"></div><div id="admin-panel-invites" class="admin-panel" hidden></div><div id="admin-panel-activity" class="admin-panel" hidden></div>
       </div>
     </dialog>
-    <script type="module" src="/app.js?v=30"></script>
+
+    <dialog class="profile-dialog feature-dialog story-create-dialog" id="story-create-dialog" aria-labelledby="story-create-title">
+      <form id="story-form">
+        <div class="dialog-heading"><div><p class="auth-eyebrow">24 HORAS</p><h2 id="story-create-title">Crear estado</h2></div><button class="icon-button" type="button" data-close-dialog="story-create-dialog" aria-label="Cerrar">×</button></div>
+        <label class="story-field">¿Qué quieres compartir?<textarea id="story-text" maxlength="500" rows="4" placeholder="Escribe algo para tus grupos…"></textarea></label>
+        <label class="story-file-label" for="story-media">Añadir foto o vídeo</label><input id="story-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /><small id="story-media-name">Opcional · Foto o vídeo (máx. 50 MB)</small>
+        <div class="story-audience-heading"><strong>Quién puede verlo</strong><small>Solo integrantes de los grupos seleccionados</small></div><div class="story-audience" id="story-audience"></div>
+        <p class="profile-save-error" id="story-error" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="dialog-cancel" data-close-dialog="story-create-dialog">Cancelar</button><button class="auth-submit" id="story-submit">Publicar estado</button></div>
+      </form>
+    </dialog>
+    <dialog class="story-viewer-dialog" id="story-viewer-dialog" aria-label="Ver estado">
+      <div class="story-viewer-shell">
+        <div class="story-viewer-top"><div><strong id="story-viewer-author"></strong><small id="story-viewer-time"></small></div><button class="icon-button" type="button" id="story-viewer-close" aria-label="Cerrar">×</button></div>
+        <div class="story-viewer-content" id="story-viewer-content"></div>
+        <div class="story-viewer-bottom"><button type="button" id="story-viewer-prev" aria-label="Estado anterior">‹</button><span id="story-viewer-views" hidden></span><button type="button" id="story-viewer-delete" hidden>Eliminar</button><button type="button" id="story-viewer-next" aria-label="Siguiente estado">›</button></div>
+        <div class="story-viewer-viewers" id="story-viewer-viewers"></div>
+      </div>
+    </dialog>
+    <script type="module" src="/app.js?v=31"></script>
   </body>
 </html>
