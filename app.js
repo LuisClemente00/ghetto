@@ -437,7 +437,7 @@ function renderPendingAttachments(){const tray=$('attachment-preview');tray.hidd
 let mentionMatches=[],mentionActiveIndex=0,mentionRange=null;
 function hideMentionSuggestions(){const box=$('mention-suggestions');if(box){box.hidden=true;box.innerHTML=''}mentionMatches=[];mentionRange=null}
 function updateMentionSuggestions(){
- const input=$('message-input'),box=$('mention-suggestions'),value=input.value,caret=input.selectionStart??value.length,before=value.slice(0,caret),match=before.match(/(^|\\s)@([^@\\n]*)$/);
+ const input=$('message-input'),box=$('mention-suggestions'),value=input.value,caret=input.selectionStart??value.length,before=value.slice(0,caret),match=before.match(/(^|\s)@([^@\n]*)$/);
  if(!match){hideMentionSuggestions();return}
  const query=match[2].trim().toLocaleLowerCase('es'),start=caret-match[2].length-1;
  const people=(active()?.people||[]).filter(person=>person&&person[2]&&person[2]!== (profile?.display_name||'')).map(person=>({name:person[2],avatar:person[5]||'',initials:person[0]||initials(person[2])}));
