@@ -219,8 +219,16 @@ body{font-size:15px}
 .message-tools button,.reaction-chip{border:1px solid #39443b;border-radius:999px;background:#202722;color:#cbd5cd;min-height:29px;padding:3px 9px;font-size:12px}
 .message-tools button:hover,.reaction-chip:hover{background:#303a32}
 .message-tools .message-pin{margin-left:auto}
-.message-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.message-reactions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
 .reaction-chip.active{border-color:#8ba77b;background:#2c3b2b;color:#e5f1df}
+.reaction-picker{position:relative}
+.reaction-picker summary{list-style:none;display:grid;place-items:center;width:29px;height:29px;border:1px solid #39443b;border-radius:999px;background:#202722;color:#cbd5cd;font-size:17px;cursor:pointer;user-select:none}
+.reaction-picker summary::-webkit-details-marker{display:none}
+.reaction-picker[open] summary{border-color:#8ba77b;background:#2c3b2b;color:#e5f1df}
+.reaction-picker-menu{position:absolute;z-index:20;left:0;bottom:calc(100% + 7px);display:flex;gap:3px;padding:6px;border:1px solid #465348;border-radius:12px;background:#1b231d;box-shadow:0 8px 24px #0008}
+.reaction-picker-menu button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;font-size:20px;cursor:pointer}
+.reaction-picker-menu button:hover{background:#303a32}
+.message-row.mine .reaction-picker-menu{left:auto;right:0}
 .message-reply-quote{border-left:3px solid #89a47b;background:#252e27;border-radius:7px;padding:7px 10px;margin-bottom:7px;color:#aebcaf;font-size:11px;max-width:100%;overflow:hidden}
 .message-reply-quote strong{display:block;color:#dce7dc;margin-bottom:2px}
 .reply-preview{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#202722;border-top:1px solid #323b34;color:#cbd5cd}
