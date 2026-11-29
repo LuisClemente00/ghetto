@@ -355,3 +355,99 @@ body{font-size:15px}
 @media(max-width:650px){
   .composer{top:-5px}
 }
+
+
+/* Historias: medios bien encajados y selección de audiencia adaptable. */
+.story-create-dialog{
+  width:min(490px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  box-sizing:border-box;
+  overflow-x:hidden;
+}
+.story-create-dialog form{min-width:0;width:100%;box-sizing:border-box}
+.story-create-dialog .story-field,
+.story-create-dialog .story-file-label,
+.story-create-dialog #story-media,
+.story-create-dialog #story-media-name,
+.story-audience-heading,
+.story-audience{min-width:0;max-width:100%;box-sizing:border-box}
+.story-audience{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  overflow-x:hidden;
+  padding:1px 2px 4px 1px;
+}
+.story-audience-option{
+  min-width:0;
+  width:100%;
+  box-sizing:border-box;
+  align-items:flex-start;
+  line-height:1.35;
+}
+.story-audience-option input{
+  flex:0 0 16px;
+  width:16px;
+  height:16px;
+  margin:1px 0 0;
+}
+.story-audience-option span{
+  min-width:0;
+  flex:1;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.story-viewer-content{
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  overflow:hidden;
+}
+.story-viewer-content img,
+.story-viewer-content video{
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height: min(62dvh,680px);
+  object-fit:contain;
+  object-position:center;
+  flex:0 1 auto;
+  margin:0 auto;
+}
+@media(max-width:650px){
+  .story-create-dialog{
+    width:calc(100vw - 20px);
+    max-width:calc(100vw - 20px);
+    max-height:calc(100dvh - 20px);
+    padding:14px;
+    overflow-y:auto;
+  }
+  .story-audience{
+    grid-template-columns:minmax(0,1fr);
+    gap:6px;
+    max-height:min(28dvh,210px);
+    padding-right:2px;
+  }
+  .story-audience-option{
+    padding:10px 11px;
+    font-size:12px;
+    min-height:40px;
+  }
+  .story-viewer-dialog{
+    width:calc(100vw - 16px);
+    max-width:calc(100vw - 16px);
+    overflow:hidden;
+  }
+  .story-viewer-content{
+    min-height:0;
+    max-height:calc(100dvh - 190px);
+    padding:8px;
+  }
+  .story-viewer-content img,
+  .story-viewer-content video{
+    max-width:100%;
+    max-height:calc(100dvh - 220px);
+    object-fit:contain;
+  }
+}
