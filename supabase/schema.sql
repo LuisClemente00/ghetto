@@ -88,10 +88,12 @@ create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 2 and 60),
   description text not null default '' check (char_length(description) <= 200),
+  avatar_path text,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.groups add column if not exists avatar_path text;
 
 create table if not exists public.group_members (
   group_id uuid not null references public.groups(id) on delete cascade,
@@ -258,3 +260,28 @@ create policy "members upload own Ghetto attachments" on storage.objects for ins
 drop policy if exists "members delete own Ghetto attachments" on storage.objects;
 create policy "members delete own Ghetto attachments" on storage.objects for delete to authenticated
   using (bucket_id='attachments' and public.is_active_member() and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+-- Private group images, visible only to members of that group.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('group-avatars', 'group-avatars', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists "group members read Ghetto group images" on storage.objects;
+create policy "group members read Ghetto group images" on storage.objects for select to authenticated
+  using (bucket_id='group-avatars' and public.is_active_member() and exists (
+    select 1 from public.groups g where g.avatar_path=storage.objects.name
+      and (public.is_app_admin() or public.is_group_member(g.id))
+  ));
+drop policy if exists "group admins upload Ghetto group images" on storage.objects;
+create policy "group admins upload Ghetto group images" on storage.objects for insert to authenticated
+  with check (
+    bucket_id='group-avatars' and public.is_active_member()
+    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+    and public.can_manage_group(((storage.foldername(name))[1])::uuid)
+  );
+drop policy if exists "group admins delete Ghetto group images" on storage.objects;
+create policy "group admins delete Ghetto group images" on storage.objects for delete to authenticated
+  using (
+    bucket_id='group-avatars' and public.is_active_member()
+    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+    and public.can_manage_group(((storage.foldername(name))[1])::uuid)
+  );
