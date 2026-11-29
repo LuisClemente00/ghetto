@@ -8,7 +8,7 @@ function renderList(){
   $('chat-list').innerHTML=chats.filter(c=>`${c.name} ${c.sub}`.toLowerCase().includes(term)).map(c=>{
     const last=c.messages[c.messages.length-1];
     return `<div class="chat-item ${c.id===activeId?'active':''}" data-id="${esc(c.id)}"><div class="avatar ${esc(c.kind)}">${esc(c.avatar)}</div><div class="chat-copy"><div class="chat-top"><strong>${esc(c.name)}</strong><span class="chat-time">${esc(last?.time||c.time||'')}</span></div><div class="chat-bottom"><span class="chat-preview">${last?.mine?'Tú: ':''}${esc(last?.text||c.description||'Empieza la conversación')}</span>${c.unread?`<span class="unread">${c.unread}</span>`:''}</div></div></div>`
-  }).join('')||'<div class="empty">Aún no tienes grupos. Pulsa + para crear uno.</div>';
+  }).join('')||`<div class="empty">${session?'Aún no tienes grupos. Pulsa + para crear uno.':'Inicia sesión para ver tus grupos.'}</div>`;
   document.querySelectorAll('.chat-item').forEach(el=>el.addEventListener('click',()=>selectChat(el.dataset.id)))
 }
 function renderHeader(){const c=active();$('conversation-header').innerHTML=`<button class="icon-button mobile-back" id="back" aria-label="Volver a chats"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="avatar ${esc(c.kind)}">${esc(c.avatar)}</div><div class="head-copy"><strong>${esc(c.name)}</strong><span>${esc(c.sub)}</span></div><div class="head-actions"><button class="icon-button" id="info-button" aria-label="Información del chat" title="Información">···</button></div>`;$('back')?.addEventListener('click',()=>app.classList.remove('chat-open'));$('info-button')?.addEventListener('click',()=>{if(window.matchMedia('(max-width: 1080px)').matches)$('details').classList.add('mobile-open');else $('details').scrollIntoView({behavior:'smooth'})})}
@@ -39,7 +39,7 @@ function showPasswordRecovery(){authRecoveryMode=true;authReady=false;profile=nu
 function showSetupGate(title,description){$('auth-gate').hidden=false;$('auth-title').textContent=title;$('auth-description').textContent=description;$('auth-form').hidden=true;$('auth-mode').hidden=true;$('auth-footnote').textContent='Tus mensajes y datos solo aparecerán cuando la base de datos esté conectada.'}
 async function handleAuthSession(next){
   session=next;
-  if(!session){authReady=false;profile=null;chats=[];activeId=null;$('auth-gate').hidden=false;paintProfile();render();return}
+  if(!session){authReady=false;profile=null;chats=[];activeId=null;$('auth-gate').hidden=false;document.querySelector('.composer-note').textContent='Inicia sesión para ver y enviar mensajes';document.querySelector('.composer-note').classList.remove('connected');paintProfile();render();return}
   if(authReady&&profile?.id===session.user.id)return;
   const {data,error}=await supabase.from('profiles').select('id,display_name,status,role,is_active').eq('id',session.user.id).maybeSingle();
   if(error||!data||!data.is_active){$('auth-gate').hidden=false;$('auth-error').textContent='No se pudo validar tu cuenta. Comprueba que está activa o contacta con el administrador.';await supabase.auth.signOut();return}
@@ -53,7 +53,7 @@ async function handleAuthSession(next){
 function paintProfile(){
   const name=profile?.display_name||session?.user?.email?.split('@')[0]||'Invitado';
   $('profile-name').textContent=name;
-  $('profile-status').textContent=profile?.status||(!supabase?'Modo de prueba':'Disponible');
+  $('profile-status').textContent=profile?.status||(session?'Disponible':'Sin iniciar sesión');
   $('profile-role').textContent=profile?.role==='admin'?'Administrador':profile?'Miembro':'';
   $('profile-role').hidden=!profile;
   $('profile-avatar').childNodes[0].textContent=initials(name)
