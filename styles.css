@@ -480,3 +480,32 @@ body{font-size:15px}
 }
 .story-avatar-wrap>span{position:relative;z-index:1}
 .story-avatar-wrap i{z-index:2}
+
+
+/* Historias: mostrar el archivo original completo, sin ampliación ni recorte. */
+.story-viewer-content img,
+.story-viewer-content video{
+  width:auto !important;
+  height:auto !important;
+  max-width:100% !important;
+  max-height:calc(100dvh - 230px) !important;
+  object-fit:contain !important;
+  object-position:center center !important;
+  transform:none !important;
+  scale:1 !important;
+}
+.story-viewer-content{
+  overflow:hidden;
+}
+.story-viewer-content img{
+  flex:0 1 auto;
+  margin:auto;
+}
+@media(max-width:650px){
+  .story-viewer-content img,
+  .story-viewer-content video{
+    max-width:100% !important;
+    max-height:calc(100dvh - 245px) !important;
+    object-fit:contain !important;
+  }
+}
