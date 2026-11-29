@@ -536,3 +536,13 @@ create index if not exists messages_user_idx on public.messages(user_id);
 create index if not exists notifications_actor_idx on public.notifications(actor_id);
 create index if not exists notifications_group_idx on public.notifications(group_id);
 create index if not exists notifications_message_idx on public.notifications(message_id);
+
+
+-- Service-role-only helper used to clean Storage ownership before deleting an Auth user.
+create or replace function public.ghetto_user_storage_objects(_user_id uuid)
+returns table(bucket_id text,name text)
+language sql security definer set search_path='' as $$
+  select o.bucket_id,o.name from storage.objects o where o.owner=_user_id;
+$$;
+revoke all on function public.ghetto_user_storage_objects(uuid) from public,anon,authenticated;
+grant execute on function public.ghetto_user_storage_objects(uuid) to service_role;
