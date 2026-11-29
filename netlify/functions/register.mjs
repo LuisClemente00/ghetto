@@ -25,5 +25,11 @@ export default async (request) => {
     await admin.auth.admin.deleteUser(created.user.id);
     return json({ error: "Este código ya se utilizó. Pide otro al administrador." }, 409);
   }
+  const { data: activated, error: activationError } = await admin.from("profiles").update({ is_active: true }).eq("id", created.user.id).select("id").maybeSingle();
+  if (activationError || !activated) {
+    await admin.from("invites").update({ redeemed_at: null, redeemed_by: null }).eq("id", invite.id).eq("redeemed_by", created.user.id);
+    await admin.auth.admin.deleteUser(created.user.id);
+    return json({ error: "No se pudo activar la cuenta. Vuelve a probar con el mismo código." }, 500);
+  }
   return json({ ok: true });
 };
