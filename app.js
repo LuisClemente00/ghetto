@@ -48,7 +48,8 @@ async function handleAuthSession(next){
   if(!session){authReady=false;profile=null;chats=[];activeId=null;$('auth-gate').hidden=false;document.querySelector('.composer-note').textContent='Inicia sesión para ver y enviar mensajes';document.querySelector('.composer-note').classList.remove('connected');paintProfile();render();return}
   if(authReady&&profile?.id===session.user.id)return;
   const {data,error}=await supabase.from('profiles').select('id,display_name,status,role,is_active,avatar_path').eq('id',session.user.id).maybeSingle();
-  if(error||!data||!data.is_active){$('auth-gate').hidden=false;$('auth-error').textContent='No se pudo validar tu cuenta. Comprueba que está activa o contacta con el administrador.';await supabase.auth.signOut();return}
+  if(error){console.error('No se pudo validar el perfil, se conserva la sesión:',error);$('auth-gate').hidden=false;$('auth-error').textContent='No se pudo comprobar tu cuenta. Tu sesión sigue guardada; revisa la conexión y vuelve a cargar.';return}
+  if(!data||!data.is_active){$('auth-gate').hidden=false;$('auth-error').textContent='Esta cuenta no está activa. Contacta con el administrador.';await supabase.auth.signOut();return}
   profile={...data,avatar_url:await signedAvatar(data.avatar_path)};paintProfile();$('auth-gate').hidden=true;
   document.querySelector('.composer-note').textContent='Mensajes sincronizados con Supabase';document.querySelector('.composer-note').classList.add('connected');
   await loadGroups();
@@ -210,7 +211,7 @@ async function initializeBackend(){
   try{
     const response=await fetch('/.netlify/functions/config',{cache:'no-store'});const config=await response.json();
     if(!config.configured){showSetupGate('Ghetto se está preparando','La base de datos aún no está conectada. Vuelve a intentarlo más tarde.');document.querySelector('.composer-note').textContent='La conversación se activará al conectar la base de datos';return}
-    supabase=createClient(config.url,config.anonKey);$('auth-gate').hidden=false;$('auth-form').hidden=false;$('auth-mode').hidden=false;
+    supabase=createClient(config.url,config.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});$('auth-gate').hidden=false;$('auth-form').hidden=false;$('auth-mode').hidden=false;
     setAuthMode(authRecoveryMode?'reset':inviteFromUrl?'register':'login');
     if(inviteFromUrl){$('invite-code').value=inviteFromUrl;history.replaceState({},'',location.pathname)}
     $('auth-mode').addEventListener('click',()=>setAuthMode(authMode==='login'?'register':'login'));
