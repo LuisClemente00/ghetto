@@ -1,1 +1,15 @@
-{"name":"ghetto","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"@supabase/supabase-js":"^2"},"devDependencies":{"esbuild":"^0.25.0"}}
+{
+  "name": "ghetto",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
