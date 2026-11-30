@@ -37,7 +37,7 @@ export default async request=>{
   }
   if(!recipientIds.length)return json({ok:true,sent:0});
   const [{data:activeProfiles},{data:settings}]=await Promise.all([
-    admin.from("profiles").select("id").in("id",recipientIds).eq("is_active",true),
+    admin.from("profiles").select("id,role").in("id",recipientIds).eq("is_active",true),
     admin.from("group_user_settings").select("user_id,is_muted,quiet_hours_enabled,quiet_hours_start,quiet_hours_end").eq("group_id",groupId).in("user_id",recipientIds)
   ]);
   const activeIds=(activeProfiles||[]).map(p=>p.id);
@@ -50,10 +50,25 @@ export default async request=>{
   const notificationTypeByUser=new Map((messageNotifications||[]).map(row=>[row.user_id,row.type]));
   const text=type==="group_added"?"Ahora formas parte de "+(group.name||"un grupo de Ghetto"):(message.content||"Ha compartido un archivo").slice(0,140);
   let sent=0,removed=0;
+  const unreadCountByUser=new Map();
+  async function getUnreadCount(userId){
+    if(!unreadCountByUser.has(userId)){
+      unreadCountByUser.set(userId,(async()=>{
+        const {data,error}=await admin.rpc("ghetto_unread_message_count",{p_user_id:userId});
+        if(error){console.error("[push] unread count failed",error.message);return null}
+        const count=Number(data);
+        return Number.isSafeInteger(count)&&count>=0?count:null;
+      })());
+    }
+    return unreadCountByUser.get(userId);
+  }
   await Promise.all(recipients.map(async row=>{
     const mention=notificationTypeByUser.get(row.user_id)==="mention";
     const title=type==="group_added"?"Te han añadido a un grupo":mention?"Te han mencionado en "+(group.name||"Ghetto"):(group.name||"Ghetto");
-    const payload=JSON.stringify({title,body:text,url:"/?group="+encodeURIComponent(groupId),tag:"ghetto-"+groupId});
+    const payloadData={title,body:text,url:"/?group="+encodeURIComponent(groupId),tag:"ghetto-"+groupId};
+    const unreadCount=await getUnreadCount(row.user_id);
+    if(unreadCount!==null)payloadData.unreadCount=unreadCount;
+    const payload=JSON.stringify(payloadData);
     try{await webpush.sendNotification(row.subscription,payload,{TTL:3600});sent++}
     catch(error){if(error.statusCode===404||error.statusCode===410){await admin.from("push_subscriptions").delete().eq("endpoint",row.endpoint);removed++}else console.error("[push] delivery failed",error.statusCode||error.message)}
   }));
