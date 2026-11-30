@@ -3,6 +3,20 @@ import { createClient } from '@supabase/supabase-js';
 let chats=[];let activeId=null;let stories=[],storyViewerItems=[],storyViewerIndex=0;const storyMediaUrlCache=new Map();let voiceRecorder=null,voiceChunks=[],voiceBlob=null,voicePreviewUrl=null,voiceTimer=null,voiceStartedAt=0;let editingGroupId=null;let pendingFiles=[];let toastTimer;let supabase=null;let session=null;let profile=null;let realtimeChannel=null;let notificationChannel=null;let typingChannel=null;let typingTimer=null;let typingActive=false;let notifications=[];let currentReply=null;let vapidPublicKey=null;let adminData=null;let authMode='login';let authReady=false;let profilePreviewUrl=null;let groupPhotoPreviewUrl=null;const avatarUrlCache=new Map(),groupAvatarUrlCache=new Map(),attachmentUrlCache=new Map();const inviteFromUrl=new URLSearchParams(location.search).get('invite');const requestedGroupFromUrl=new URLSearchParams(location.search).get('group');const REACTION_EMOJIS=['❤️','👍','😂','😮','😢','🔥'];let authRecoveryMode=new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
 const $=id=>document.getElementById(id);const app=document.querySelector('.app-shell');
 function active(){return chats.find(c=>c.id===activeId)||chats[0]||{id:null,name:'Tus grupos',sub:'Crea un grupo o pide acceso',avatar:'GH',kind:'avatar-group',people:[],messages:[],description:'',myRole:null}}
+function unreadMessageTotal(){return chats.reduce((total,chat)=>total+Math.max(0,Number(chat.unread)||0),0)}
+function updateAppBadge(){
+ const total=session?unreadMessageTotal():0;
+ try{
+  if(total>0&&typeof navigator.setAppBadge==='function')navigator.setAppBadge(total).catch(()=>{});
+  else if(typeof navigator.clearAppBadge==='function')navigator.clearAppBadge().catch(()=>{});
+ }catch(error){console.debug('El navegador no permite actualizar el distintivo:',error)}
+ return total;
+}
+function syncPushNotifications(){
+ if(!('serviceWorker'in navigator))return;
+ const unreadGroupIds=chats.filter(chat=>Number(chat.unread)>0).map(chat=>chat.id);
+ navigator.serviceWorker.ready.then(registration=>registration.active?.postMessage({type:'SYNC_UNREAD_GROUPS',groupIds:unreadGroupIds})).catch(()=>{});
+}
 function isAppAdmin(){return String(profile?.role||'').toLowerCase()==='admin'&&profile?.is_active===true}
 function renderList(){
   const term=$('search').value.toLowerCase();
@@ -130,7 +144,7 @@ async function deleteCurrentStory(){
  renderStoriesRail();toast('Estado eliminado.')
 }
 
-function render(){renderStoriesRail();renderList();renderHeader();renderDetails();renderMessages()}
+function render(){renderStoriesRail();renderList();renderHeader();renderDetails();renderMessages();updateAppBadge();syncPushNotifications()}
 function selectChat(id){activeId=id;const c=active();c.unread=0;render();app.classList.add('chat-open');if(supabase&&session){loadMessages(id);markGroupRead(id);setupTypingChannel(id)}}
 function esc(s=''){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 async function signedAvatar(path){if(!path||!supabase)return'';const cached=avatarUrlCache.get(path);if(cached&&cached.expires>Date.now())return cached.url;const {data,error}=await supabase.storage.from('avatars').createSignedUrl(path,3600);if(error){console.warn('No se pudo abrir una foto de perfil:',error);return''}avatarUrlCache.set(path,{url:data.signedUrl,expires:Date.now()+3300000});return data.signedUrl}
@@ -145,7 +159,7 @@ function showPasswordRecovery(){authRecoveryMode=true;authReady=false;profile=nu
 function showSetupGate(title,description){$('auth-gate').hidden=false;$('auth-title').textContent=title;$('auth-description').textContent=description;$('auth-form').hidden=true;$('auth-mode').hidden=true;$('auth-footnote').textContent='Tus mensajes y datos solo aparecerán cuando la base de datos esté conectada.'}
 async function handleAuthSession(next){
   session=next;
-  if(!session){authReady=false;profile=null;chats=[];stories=[];activeId=null;$('auth-gate').hidden=false;document.querySelector('.composer-note').textContent='Inicia sesión para ver y enviar mensajes';document.querySelector('.composer-note').classList.remove('connected');paintProfile();render();return}
+  if(!session){authReady=false;profile=null;chats=[];stories=[];activeId=null;updateAppBadge();syncPushNotifications();$('auth-gate').hidden=false;document.querySelector('.composer-note').textContent='Inicia sesión para ver y enviar mensajes';document.querySelector('.composer-note').classList.remove('connected');paintProfile();render();return}
   if(authReady&&profile?.id===session.user.id)return;
   const {data,error}=await supabase.from('profiles').select('id,display_name,status,role,is_active,avatar_path').eq('id',session.user.id).maybeSingle();
   if(error){console.error('No se pudo validar el perfil, se conserva la sesión:',error);$('auth-gate').hidden=false;$('auth-error').textContent='No se pudo comprobar tu cuenta. Tu sesión sigue guardada; revisa la conexión y vuelve a cargar.';return}
@@ -154,7 +168,7 @@ async function handleAuthSession(next){
   document.querySelector('.composer-note').textContent='';document.querySelector('.composer-note').classList.remove('connected');
   await loadGroups(requestedGroupFromUrl||activeId);await loadStories();
   if(requestedGroupFromUrl&&chats.some(c=>c.id===requestedGroupFromUrl)){activeId=requestedGroupFromUrl;app.classList.add('chat-open');history.replaceState({},'',location.pathname)}
-  if(activeId)await loadMessages(activeId);
+  if(activeId){await loadMessages(activeId);if(requestedGroupFromUrl===activeId)await markGroupRead(activeId)}
   if(realtimeChannel)await supabase.removeChannel(realtimeChannel);if(notificationChannel)await supabase.removeChannel(notificationChannel);
   realtimeChannel=supabase.channel('ghetto-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{if(payload.new?.group_id===activeId&&document.visibilityState==='visible'){loadMessages(activeId);markGroupRead(activeId)}else loadGroups(activeId)}).on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>loadGroups(activeId)).on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>loadMessages(activeId)).on('postgres_changes',{event:'*',schema:'public',table:'stories'},()=>loadStories()).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('Se perdió la conexión en tiempo real. Reintentando…')});
   notificationChannel=supabase.channel('ghetto-notifications-'+session.user.id).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+session.user.id},()=>loadNotifications()).subscribe();await loadNotifications();
@@ -386,7 +400,7 @@ async function updateLastSeen(){if(!supabase||!session||Date.now()-lastSeenWrite
 async function markGroupRead(groupId){
  if(!supabase||!session||!groupId)return;
  const readAt=new Date().toISOString(),{error}=await supabase.from('group_user_settings').upsert({group_id:groupId,user_id:session.user.id,read_at:readAt,updated_at:readAt},{onConflict:'group_id,user_id'});
- if(error){console.warn(error);return}const c=chats.find(x=>x.id===groupId);if(c){c.readAt=readAt;c.unread=0;renderList();if(groupId===activeId)renderMessages()}
+ if(error){console.warn(error);return}const c=chats.find(x=>x.id===groupId);if(c){c.readAt=readAt;c.unread=0;renderList();if(groupId===activeId)renderMessages()}updateAppBadge();syncPushNotifications()
 }
 function startReply(messageId){
  const m=active().messages.find(x=>x.id===messageId);if(!m)return;
@@ -468,7 +482,7 @@ async function enablePush(){
   const registration=await navigator.serviceWorker.ready;let subscription=await registration.pushManager.getSubscription();
   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(vapidPublicKey)});
   const data=subscription.toJSON(),{error}=await supabase.from('push_subscriptions').upsert({user_id:session.user.id,endpoint:data.endpoint,subscription:data,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
-  if(error)throw error;toast('Notificaciones push activadas en este dispositivo.');button.textContent='Avisos activados'
+  if(error)throw error;updateAppBadge();toast('Notificaciones push activadas en este dispositivo.');button.textContent='Avisos activados'
  }catch(error){toast(error.message||'No se pudieron activar las notificaciones.');console.error(error)}finally{button.disabled=false}
 }
 async function sendPushForGroupAdded(groupId,targetUserId){try{const {data}=await supabase.auth.getSession();await fetch('/.netlify/functions/push-notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+data.session.access_token},body:JSON.stringify({type:'group_added',groupId,targetUserId})})}catch(error){console.warn(error)}}
