@@ -248,17 +248,20 @@ async function loadGroups(preferredId=activeId){
   const {data:settingsRows}=await supabase.from('group_user_settings').select('group_id,is_muted,quiet_hours_enabled,quiet_hours_start,quiet_hours_end,read_at').eq('user_id',session.user.id);
   const settingsByGroup=new Map((settingsRows||[]).map(row=>[row.group_id,row]));
   const loaded=await Promise.all((groupRows||[]).map(async g=>{
-    const [memberResult,messageResult]=await Promise.all([
+    const settings=settingsByGroup.get(g.id)||{is_muted:false,quiet_hours_enabled:false,quiet_hours_start:'23:00',quiet_hours_end:'08:00',read_at:new Date().toISOString()};
+    const readAt=settings.read_at||new Date().toISOString();
+    const [memberResult,messageResult,unreadResult]=await Promise.all([
       supabase.from('group_members').select('user_id,role,profiles!group_members_user_id_fkey(display_name,avatar_path)').eq('group_id',g.id),
-      supabase.from('messages').select('id,user_id,content,attachments,created_at,profiles!messages_user_id_fkey(display_name,avatar_path)').eq('group_id',g.id).order('created_at',{ascending:false}).limit(150)
+      supabase.from('messages').select('id,user_id,content,attachments,created_at,profiles!messages_user_id_fkey(display_name,avatar_path)').eq('group_id',g.id).order('created_at',{ascending:false}).limit(150),
+      supabase.from('messages').select('id',{count:'exact',head:true}).eq('group_id',g.id).neq('user_id',session.user.id).gt('created_at',readAt)
     ]);
     if(memberResult.error)console.error('Error al cargar miembros del grupo:',memberResult.error);
     if(messageResult.error)console.error('Error al cargar mensajes del grupo:',messageResult.error);
     const roster=await Promise.all((memberResult.data||[]).map(async m=>{const name=m.profiles?.display_name||'Miembro';const memberRole=m.role==='owner'?'propietario':m.role==='admin'?'admin del grupo':'miembro';return[initials(name),'avatar-group',name,m.user_id===session.user.id?'tú':memberRole,m.role,await signedAvatar(m.profiles?.avatar_path)]}));
     const messages=await Promise.all((messageResult.data||[]).reverse().map(async m=>{const name=m.profiles?.display_name||'Miembro';const mine=m.user_id===session.user.id;const d=new Date(m.created_at);const attachments=await Promise.all((Array.isArray(m.attachments)?m.attachments:[]).map(async a=>({...a,url:await signedAttachment(a.path)})));return{who:mine?'Tú':name,initials:initials(mine?(profile?.display_name||name):name),avatarUrl:await signedAvatar(m.profiles?.avatar_path),kind:mine?'avatar-me':'avatar-group',text:m.content,attachments,time:d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),mine}}));
     const memberRole=roleByGroup.get(g.id)||(isAppAdmin()?'admin':null);
-    const settings=settingsByGroup.get(g.id)||{is_muted:false,quiet_hours_enabled:false,quiet_hours_start:'23:00',quiet_hours_end:'08:00',read_at:new Date().toISOString()};
-     const unread=(messageResult.data||[]).filter(m=>m.user_id!==session.user.id&&new Date(m.created_at)>new Date(settings.read_at)).length;
+    if(unreadResult.error)console.warn('No se pudo calcular el contador de mensajes sin leer:',unreadResult.error);
+    const unread=unreadResult.error?(messageResult.data||[]).filter(m=>m.user_id!==session.user.id&&new Date(m.created_at)>new Date(settings.read_at)).length:(unreadResult.count||0);
      return{id:g.id,name:g.name,sub:roster.length+' miembros',description:g.description||'',avatar:initials(g.name)||'GH',avatarPath:g.avatar_path||null,avatarUrl:await signedGroupAvatar(g.avatar_path),kind:'avatar-group',time:'',unread,group:true,createdBy:g.created_by,myRole:memberRole,people:roster,messages,pinnedMessageId:g.pinned_message_id||null,settings,readAt:settings.read_at}
   }));
   chats=loaded;activeId=loaded.some(c=>c.id===preferredId)?preferredId:loaded[0]?.id||null;
